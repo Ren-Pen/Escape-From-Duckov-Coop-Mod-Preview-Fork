@@ -1,0 +1,49 @@
+name: Sync release to Gitee
+run-name: Gitee · ${{ github.event.release.tag_name || inputs.tag }}
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published GitHub release tag
+        required: true
+        type: string
+      dry_run:
+        description: Check release, tag and ZIP without changing Gitee
+        type: boolean
+        default: false
+      sync_readme:
+        description: Also fast-forward Gitee through README-only changes
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitee-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: >-
+      github.repository == 'Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork' &&
+      (github.event_name == 'release' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Mirror the published ZIP and verify the download
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          SYNC_README: ${{ inputs.sync_readme || false }}
+          GH_TOKEN: ${{ github.token }}
+          GITEE_SYNC_TOKEN: ${{ !inputs.dry_run && secrets.GITEE_SYNC_TOKEN || '' }}
+        run: node .github/scripts/sync-gitee.mjs
