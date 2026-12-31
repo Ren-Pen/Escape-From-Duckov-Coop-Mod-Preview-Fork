@@ -4,7 +4,7 @@ I started this fork of `v1.5.4-pre` because my friends and I play across regions
 
 Original project by [Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview)
 
-[Download Unofficial-v1.0.0](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/download/Unofficial-v1.0.0/EscapeFromDuckovCoopMod-Unofficial-v1.0.0.zip) · [Releases](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases) · [简体中文](README.md)
+**[Download on GitHub](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) · [Download on Gitee](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases)** · [简体中文](README.md)
 
 ## What changed?
 
@@ -21,7 +21,7 @@ Each person can adjust the squad list, chat timestamps, ping sounds and key bind
 ## Installation
 
 1. Subscribe to [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) and [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491) on Steam and enable both. If you have the original co-op mod, disable it and keep the two dependencies enabled.
-2. [Download EscapeFromDuckovCoopMod-Unofficial-v1.0.0.zip](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/download/Unofficial-v1.0.0/EscapeFromDuckovCoopMod-Unofficial-v1.0.0.zip) and close the game. In your Steam library, right-click the game and choose **Manage → Browse local files**.
+2. Download `EscapeFromDuckovCoopMod-Unofficial-*.zip` from [GitHub](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) or [Gitee](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases). Skip the source archives. Close the game, right-click it in your Steam library and choose **Manage → Browse local files**.
 3. Extract the entire `联机Mod1` folder into `Duckov_Data\Mods`. Create `Mods` if needed. You should now have `Duckov_Data\Mods\联机Mod1\info.ini`.
 4. Enable the mod in-game and look for `Unofficial-v1.0.0` in the top-right corner. **Everyone needs the same build.** Shared mode also checks the mods and DLLs each person has enabled.
 

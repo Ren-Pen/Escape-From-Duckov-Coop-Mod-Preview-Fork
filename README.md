@@ -4,7 +4,7 @@
 
 基于 [Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview) 的 `v1.5.4-pre` 修改。
 
-[下载 Unofficial-v1.0.0](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/download/Unofficial-v1.0.0/EscapeFromDuckovCoopMod-Unofficial-v1.0.0.zip) · [更新记录](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases) · [English](README_EN.md)
+**[GitHub 下载](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) · [Gitee 下载（国内）](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases)** · [English](README_EN.md)
 
 ## 和原版的区别
 
@@ -21,7 +21,7 @@
 ## 安装
 
 1. 在创意工坊订阅并启用 [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) 和 [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491)。如果装过原版联机 Mod，只停用原版本体，保留这两个前置。
-2. [下载 EscapeFromDuckovCoopMod-Unofficial-v1.0.0.zip](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/download/Unofficial-v1.0.0/EscapeFromDuckovCoopMod-Unofficial-v1.0.0.zip)，退出游戏。在 Steam 库里右键《逃离鸭科夫》，点「管理 → 浏览本地文件」。
+2. 从 [GitHub](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) 或 [Gitee](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases) 下载同一版本的 `EscapeFromDuckovCoopMod-Unofficial-*.zip`，跳过源码压缩包。退出游戏，在 Steam 库里右键《逃离鸭科夫》，点「管理 → 浏览本地文件」。
 3. 把压缩包里的 `联机Mod1` 文件夹整个放进 `Duckov_Data\Mods`。没有 `Mods` 就新建一个。装好后应该能直接找到 `Duckov_Data\Mods\联机Mod1\info.ini`。
 4. 进游戏启用模组，右上角能看到 `Unofficial-v1.0.0` 就装好了。**主机和客机都装同一版**，共享模式还会检查双方启用的模组和 DLL。
 
