@@ -1,12 +1,12 @@
-# 逃离鸭科夫联机 Mod（非官方）
+# 逃离鸭科夫联机 Mod 修改版
 
-我和朋友跨地区联机时，经常遇到子弹打中了，过一秒多才扣血。最开始是为了查这个问题，后来边玩边改，顺手加了中键标记和队友列表。
+这版改自 [Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview) 的联机 Mod `v1.5.4-pre`。
 
-基于 [Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview) 的 `v1.5.4-pre` 修改。
+我和朋友跨地区联机时，有时明明打中了，过了一秒多敌人才掉血。起初我只想查查延迟出在哪儿，后来边玩边改，顺手加了中键标记和队友列表。
 
 **[GitHub 下载](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) · [Gitee 下载（国内）](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases)** · [English](README_EN.md)
 
-## 和原版的区别
+## 和原版联机 Mod 的区别
 
 - **联机**　调整了 Steam 联机时 AI 和装备数据的发送方式。房间列表可以搜房间名、房主和好友，断线重连也做了些调整。
 - **标记**　看到队友要的东西，鼠标中键点一下，他就能看到物品名和距离。敌人、箱子、售货机也能标，打开地图可以直接标位置。
@@ -20,10 +20,10 @@
 
 ## 安装
 
-1. 在创意工坊订阅并启用 [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) 和 [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491)。如果装过原版联机 Mod，只停用原版本体，保留这两个前置。
-2. 从 [GitHub](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) 或 [Gitee](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases) 下载同一版本的 `EscapeFromDuckovCoopMod-Unofficial-*.zip`，跳过源码压缩包。退出游戏，在 Steam 库里右键《逃离鸭科夫》，点「管理 → 浏览本地文件」。
+1. 在创意工坊订阅并启用 [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) 和 [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491)。如果装过原版联机 Mod，请停用它，保留这两个前置。
+2. 从 [GitHub](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) 或 [Gitee](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases) 下载文件名以 `EscapeFromDuckovCoopMod-` 开头的 ZIP。退出游戏，在 Steam 库里右键《逃离鸭科夫》，点「管理 → 浏览本地文件」。
 3. 把压缩包里的 `联机Mod1` 文件夹整个放进 `Duckov_Data\Mods`。没有 `Mods` 就新建一个。装好后应该能直接找到 `Duckov_Data\Mods\联机Mod1\info.ini`。
-4. 进游戏启用模组，右上角能看到 `Unofficial-v1.0.0` 就装好了。**主机和客机都装同一版**，共享模式还会检查双方启用的模组和 DLL。
+4. 进游戏启用修改版，和队友核对右上角的联机 Mod 版本号。**主机和客机都装同一版**，共享模式还会检查双方启用的模组和 DLL。
 
 从旧版升级时，先备份存档，把旧的 `联机Mod1` 移到 `Mods` 外面。装好新版后可以把原来的 `Config` 复制回来。
 
@@ -58,6 +58,6 @@ dotnet build EscapeFromDuckovCoopMod.sln -c Release -m:1 "-p:DUCKOV_MODS_DIRECTO
 
 </details>
 
-感谢原作者团队、**Neko17**、**Prototype-alpha** 和一起联机测试的朋友。项目使用了 [Harmony](https://github.com/pardeike/Harmony) 和 [LiteNetLib](https://github.com/RevenantX/LiteNetLib)。
+感谢联机 Mod 的原作者团队、**Neko17**、**Prototype-alpha** 和一起联机测试的朋友。项目使用了 [Harmony](https://github.com/pardeike/Harmony) 和 [LiteNetLib](https://github.com/RevenantX/LiteNetLib)。
 
 [许可证](LICENSE.txt) · [原项目附加条款](LICENSE_RESTRICTIONS.txt)

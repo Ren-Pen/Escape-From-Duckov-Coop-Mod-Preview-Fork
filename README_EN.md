@@ -1,12 +1,12 @@
-# Escape From Duckov Co-op Mod (Unofficial)
+# Escape From Duckov Co-op Mod (Fork)
 
-I started this fork of `v1.5.4-pre` because my friends and I play across regions, and sometimes a hit would take a second or more to register. We ended up adding squad pings and a teammate list along the way.
+I forked version `v1.5.4-pre` of the co-op mod by [Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview).
 
-Original project by [Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview)
+My friends and I play across regions. Sometimes we'd land a shot and wait over a second for the enemy's health to drop. I started digging into the delay and ended up adding squad pings and a teammate list along the way.
 
 **[Download on GitHub](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) · [Download on Gitee](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases)** · [简体中文](README.md)
 
-## What changed?
+## What changed from the original co-op mod?
 
 - **Multiplayer.** Adjusted how the mod sends AI and loadout updates over Steam, tweaked reconnects and added lobby search by room, host or friend.
 - **Pings.** Middle-click an item on the ground to show your friends its name and distance. You can also ping enemies, containers, vending machines and spots on the map.
@@ -21,9 +21,9 @@ Each person can adjust the squad list, chat timestamps, ping sounds and key bind
 ## Installation
 
 1. Subscribe to [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) and [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491) on Steam and enable both. If you have the original co-op mod, disable it and keep the two dependencies enabled.
-2. Download `EscapeFromDuckovCoopMod-Unofficial-*.zip` from [GitHub](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) or [Gitee](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases). Skip the source archives. Close the game, right-click it in your Steam library and choose **Manage → Browse local files**.
+2. On [GitHub](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) or [Gitee](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases), download the ZIP whose name starts with `EscapeFromDuckovCoopMod-`. Close the game, right-click it in your Steam library and choose **Manage → Browse local files**.
 3. Extract the entire `联机Mod1` folder into `Duckov_Data\Mods`. Create `Mods` if needed. You should now have `Duckov_Data\Mods\联机Mod1\info.ini`.
-4. Enable the mod in-game and look for `Unofficial-v1.0.0` in the top-right corner. **Everyone needs the same build.** Shared mode also checks the mods and DLLs each person has enabled.
+4. Enable the mod and compare the co-op mod version in the top-right corner with your teammates. **Everyone needs the same build.** Shared mode also checks the mods and DLLs each person has enabled.
 
 If you're upgrading, back up your saves and move the old `联机Mod1` folder outside `Mods` first. You can copy your old `Config` folder back after installing.
 
