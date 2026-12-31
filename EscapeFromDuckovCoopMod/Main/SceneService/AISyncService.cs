@@ -224,6 +224,7 @@ public sealed partial class AISyncService
 
     public void Reset()
     {
+        EnemyMapSync.Reset();
         AdaptiveDetail.Reset();
         AiQuestCredit.Reset();
         _reliablePriorityUntil = 0f;
@@ -2235,9 +2236,12 @@ public sealed partial class AISyncService
             writer.Put((byte)descriptor.Op);
             message.Serialize(writer);
             var pace = MergeRepeatedUpdates;
-            if ((pace || Service.playerStatuses.Count > 1) && Service.playerStatuses.TryGetValue(peer, out var player) &&
+            var rawBytes = writer.Length;
+            if ((peer is SteamPeer || pace || Service.playerStatuses.Count > 1) &&
+                Service.playerStatuses.TryGetValue(peer, out var player) &&
                 player?.SupportsPackedAi == true)
                 AIPacketPacking.CompressSnapshot(writer);
+            if (peer is SteamPeer steam) steam.Traffic.Snapshot(rawBytes, writer.Length);
             peer.Send(writer, descriptor.Delivery);
             AITraffic.RecordSnapshot(peer, writer.Length);
             if (pace)
@@ -3329,6 +3333,11 @@ public sealed partial class AISyncService
             Damage = DamageForwardPayload.FromDamageInfo(damage)
         };
 
+        if (Service.connectedPeer is SteamPeer peer)
+        {
+            rpc.Trace.Id = peer.Hits.Report(rpc.Id, in rpc.Damage, SteamHitTimings.NowMs, peer.SampleQueueMs());
+            rpc.Trace.IncludePath = true;
+        }
         CoopTool.SendRpc(in rpc);
     }
 
@@ -3457,7 +3466,12 @@ public sealed partial class AISyncService
 
         var preset = ResolveCharacterPreset(presetKey);
         if (preset)
+        {
             cmc.characterPreset = preset;
+            // CharacterCreator bypasses CharacterRandomPreset.CreateCharacterAsync.
+            // Only a real NPC preset may supply the boss flag, never our player fallback.
+            cmc.isBossCharacter = preset.isBoss;
+        }
         else if (!cmc.characterPreset)
         {
             var fallback = CharacterMainControl.Main?.characterPreset;
@@ -4285,6 +4299,10 @@ public sealed partial class AISyncService
             if (!Character) return;
             try
             {
+                // SetTeam always raises OnTeamChanged. Repeating it on every pose
+                // packet makes map listeners re-register otherwise stable markers.
+                var health = Character.Health;
+                if (Character.Team == team && (!health || health.team == team)) return;
                 Character.SetTeam(team);
             }
             catch

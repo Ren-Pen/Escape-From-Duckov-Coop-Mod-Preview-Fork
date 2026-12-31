@@ -26,6 +26,9 @@ public class SceneNet : MonoBehaviour
     public static SceneNet Instance;
     public string _sceneReadySidSent;
     public bool sceneVoteActive;
+    internal uint VoteId { get; private set; }
+    internal uint VoteGeneration { get; private set; }
+    private bool _cancelRequested;
     public string sceneTargetId; // 统一的目标 SceneID
     public string sceneCurtainGuid; // 过场 GUID，可为空
     public bool sceneNotifyEvac;
@@ -291,6 +294,19 @@ public class SceneNet : MonoBehaviour
         Host_PerformSceneLoad();
     }
 
+    private void BeginVote(uint hostVoteId = 0)
+    {
+        // Also invalidate callbacks for a second vote on the same map, including legacy hosts.
+        VoteGeneration = unchecked(VoteGeneration + 1);
+        if (VoteGeneration == 0) VoteGeneration = 1;
+        VoteId = IsServer ? VoteGeneration : hostVoteId;
+        _cancelRequested = false;
+        sceneVoteActive = true;
+        localReady = false;
+        sceneReady.Clear();
+        foreach (var pid in sceneParticipantIds) sceneReady[pid] = false;
+    }
+
     // ===== 主机：有人（或主机自己）切换准备 =====
     public void Server_OnSceneReadySet(NetPeer fromPeer, bool ready)
     {
@@ -306,11 +322,13 @@ public class SceneNet : MonoBehaviour
         if (!sceneVoteActive) return;
         if (!sceneReady.ContainsKey(pid)) return; // 不在这轮投票里，丢弃
         if (!ready && TeleporterTravel.WithdrawReady(pid)) return;
+        if (!ready && sceneLocationName != "OnPointerClick") _srvPendingBeginLoad = false;
 
         sceneReady[pid] = ready;
 
         var broadcast = new SceneReadySetRpc
         {
+            VoteId = VoteId,
             PlayerId = pid,
             IsReady = ready
         };
@@ -400,12 +418,7 @@ public class SceneNet : MonoBehaviour
             Debug.LogWarning($"[SCENE] vote: local id '{myId}' not present in participant list from host; showing UI anyway");
         }
 
-        sceneReady.Clear();
-        foreach (var pid in sceneParticipantIds)
-            sceneReady[pid] = false;
-
-        sceneVoteActive = true;
-        localReady = false;
+        BeginVote(message.VoteId);
         _teleporterToken = message.TeleporterToken;
         _teleporterBeaconIndex = message.BeaconIndex;
         if (sceneLocationName == "OnPointerClick" && !string.IsNullOrEmpty(_teleporterToken))
@@ -529,18 +542,12 @@ public class SceneNet : MonoBehaviour
 
     public void ResetTeleporterVote()
     {
-        _srvPendingBeginLoad = false;
         _srvPendingSceneLoad = false;
         _localSceneLoadLaunched = false;
-        sceneVoteActive = false;
-        sceneParticipantIds.Clear();
-        sceneReady.Clear();
-        localReady = false;
-        IsMapSelectionEntry = false;
         _teleporterToken = null;
         _teleporterBeaconIndex = -1;
         ClearLocalSceneLoadAuthorization();
-        EscapeFromDuckovCoopMod.Utils.SceneTriggerResetter.ResetAllSceneTriggers();
+        ResetCancelledVote();
     }
 
     public void ResetNetworkState()
@@ -568,6 +575,7 @@ public class SceneNet : MonoBehaviour
 
         var message = new SceneReadySetRpc
         {
+            VoteId = VoteId,
             PlayerId = localPlayerStatus != null ? localPlayerStatus.EndPoint : string.Empty,
             IsReady = ready
         };
@@ -583,38 +591,42 @@ public class SceneNet : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// 取消当前投票（房主或投票发起者可调用）
-    /// </summary>
+    internal bool CanCancelVote
+    {
+        get
+        {
+            if (!sceneVoteActive || _cancelRequested) return false;
+            if (sceneLocationName == "OnPointerClick" && !TeleporterTravel.CanCancelVote) return false;
+            if (IsServer) return true;
+            if (!networkStarted || connectedPeer?.ConnectionState != ConnectionState.Connected) return false;
+            if (VoteId == 0 && !TeleporterTravel.IsActive) return false;
+            foreach (var id in sceneParticipantIds)
+                if (Service.IsSelfId(id)) return true;
+            return false;
+        }
+    }
+
+    /// <summary>客机请求取消整轮投票，收到主机确认后才清除本地状态。</summary>
     public void CancelVote()
     {
-        if (TeleporterTravel.IsActive) { TeleporterTravel.CancelLocal("ui.teleporter.reason.cancelled"); return; }
-        if (!sceneVoteActive)
+        if (!CanCancelVote) return;
+        if (TeleporterTravel.IsActive)
         {
-            Debug.LogWarning("[SCENE] 没有正在进行的投票");
+            TeleporterTravel.CancelLocal("ui.teleporter.reason.cancelled");
             return;
         }
 
-        Debug.Log("[SCENE] 取消投票，重置场景触发器");
-        _srvPendingBeginLoad = false;
-
-        // 如果是服务器，广播取消投票消息给所有客户端
-        if (IsServer && networkStarted && netManager != null)
+        var message = new SceneVoteCancelRpc { VoteId = VoteId };
+        if (!IsServer)
         {
-            var message = new SceneVoteCancelRpc();
+            _cancelRequested = true;
             CoopTool.SendRpc(in message);
-            Debug.Log("[SCENE] 服务器已广播取消投票消息");
+            return;
         }
 
-        // 清除投票状态
-        sceneVoteActive = false;
-        sceneParticipantIds.Clear();
-        sceneReady.Clear();
-        localReady = false;
-        IsMapSelectionEntry = false;
-        IsDoteleportMap = false;
-        // 重置场景触发器，允许重新触发投票
-        EscapeFromDuckovCoopMod.Utils.SceneTriggerResetter.ResetAllSceneTriggers();
+        if (networkStarted && netManager != null) CoopTool.SendRpc(in message);
+        Debug.Log($"[SCENE] 主机取消投票 id={VoteId}");
+        ResetCancelledVote();
     }
 
     /// <summary>
@@ -622,23 +634,23 @@ public class SceneNet : MonoBehaviour
     /// </summary>
     public void Client_OnVoteCancelled()
     {
-        if (TeleporterTravel.IsActive) TeleporterTravel.Reset();
-        if (IsServer)
-        {
-            Debug.LogWarning("[SCENE] 服务器不应该接收客户端的取消投票消息");
-            return;
-        }
+        if (IsServer || !sceneVoteActive || TeleporterTravel.IsActive) return;
+        Debug.Log($"[SCENE] 收到主机取消投票通知 id={VoteId}");
+        ResetCancelledVote();
+    }
 
-        Debug.Log("[SCENE] 收到服务器取消投票通知，重置本地状态");
-
-        // 清除投票状态
+    private void ResetCancelledVote()
+    {
+        _srvPendingBeginLoad = false;
+        _cancelRequested = false;
         sceneVoteActive = false;
         sceneParticipantIds.Clear();
         sceneReady.Clear();
         localReady = false;
-
-        // 重置场景触发器，允许重新触发投票
-        EscapeFromDuckovCoopMod.Utils.SceneTriggerResetter.ResetAllSceneTriggers();
+        IsMapSelectionEntry = false;
+        IsDoteleportMap = false;
+        if (Spectator.Instance != null) Spectator.Instance._spectatorEndOnVotePending = false;
+        SceneTriggerResetter.ResetAllSceneTriggers();
     }
 
     private void TryPerformSceneLoad_Local(string targetSceneId, string curtainGuid,
@@ -825,10 +837,7 @@ public class SceneNet : MonoBehaviour
             _teleporterBeaconIndex = -1;
         }
 
-        sceneVoteActive = true;
-        localReady = false;
-        sceneReady.Clear();
-        foreach (var pid in sceneParticipantIds) sceneReady[pid] = false;
+        BeginVote();
 
         // 计算主机当前 SceneId
         string hostSceneId = null;
@@ -837,6 +846,7 @@ public class SceneNet : MonoBehaviour
 
         var message = new SceneVoteStartRpc
         {
+            VoteId = VoteId,
             TargetSceneId = sceneTargetId,
             CurtainGuid = sceneCurtainGuid,
             NotifyEvac = sceneNotifyEvac,

@@ -40,6 +40,11 @@ internal static partial class RescueSession
     internal static bool IsBody(string id) => id != null && Players.TryGetValue(id, out var p) &&
         p.State.Phase is Body or Dead;
 
+    internal static (RescuePhase phase, float remaining) ReadStatus(string id) =>
+        _round != 0 && Players.TryGetValue(id, out var p)
+            ? (p.State.Phase, p.Remaining)
+            : (Standing, 0f);
+
     internal static bool IsBody(CharacterMainControl actor)
     {
         if (Players.Count == 0) return false;

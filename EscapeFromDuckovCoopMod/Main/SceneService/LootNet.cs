@@ -538,7 +538,7 @@ namespace EscapeFromDuckovCoopMod;
     private void Server_OnInventoryContentChanged(Inventory inv, int slot)
     {
         if (!IsServer || inv == null) return;
-        if (_serverApplyingLoot) return;
+        if (_serverApplyingLoot || SharedHomeStorage.Sorting && SharedStorageBatch.Active(inv)) return;
 
         if (!LootboxDetectUtil.TryResolveLootOwner(inv, out var lootInv, out var ownerSlot, out var master))
             return;
@@ -758,18 +758,26 @@ namespace EscapeFromDuckovCoopMod;
         {
             if (rpc.IsSnapshot)
             {
+                var sameCapacity = rpc.Capacity == inv.Capacity;
                 if (rpc.Capacity > 0 && inv.Capacity != rpc.Capacity)
                     inv.SetCapacity(rpc.Capacity);
+
+                using var batch = rpc.Id.LootUid == SharedHomeStorage.LootUid && SharedHomeStorage.IsShared(inv)
+                    && !inv.Loading && !SharedStorageBatch.Active(inv) ? new SharedStorageBatch(inv, remote: true) : null;
+                if (batch != null && sameCapacity && _cliInitializedLoot.Contains(inv) && !SharedHomeStorage.HasPendingTransfers)
+                    batch.MatchExisting(rpc.Snapshot);
 
                 for (var i = 0; i < rpc.Capacity && i < rpc.Snapshot.Length; i++)
                 {
                     var slot = rpc.Snapshot[i];
+                    if (batch?.Matched(i) == true) continue;
                     if (!slot.HasItem)
                     {
                         var existing = inv.GetItemAt(i);
-                        if (existing != null && IsQuestTagged(existing))
+                        if (existing == null || IsQuestTagged(existing))
                             continue;
 
+                        batch?.Changed();
                         inv.RemoveAt(i, out _);
                         continue;
                     }
@@ -784,6 +792,7 @@ namespace EscapeFromDuckovCoopMod;
                     if (exist != null && IsQuestTagged(exist))
                         continue;
 
+                    batch?.Changed();
                     var inspectedLocally = exist && exist.Inspected;
                     if (exist != null && exist.TypeID == targetSnap.TypeId && ItemTool.ApplySnapshot(exist, targetSnap))
                     {
@@ -1081,6 +1090,7 @@ namespace EscapeFromDuckovCoopMod;
 
     private void BroadcastLootDelta(Inventory inv, int slot, int typeId, int count, bool cleared)
     {
+        if (SharedHomeStorage.Sorting && SharedStorageBatch.Active(inv)) return;
         var lm = LootManagerInstance;
         if (!IsServer || inv == null || lm == null) return;
         if (PersonalFormulaLoot.IsPersonal(inv) || PersonalStarterLoot.IsPersonal(inv)) return;

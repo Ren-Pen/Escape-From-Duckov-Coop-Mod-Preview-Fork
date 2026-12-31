@@ -73,7 +73,11 @@ internal static class SharedHomeSafeInventory
             finally
             {
                 try { if (!attached && added != null) SharedHomePendingItems.Restore(added, inventory); }
-                finally { inventory.Loading = false; }
+                finally
+                {
+                    inventory.Loading = false;
+                    if (pendingItems != null) SharedStorageBatch.RefreshDisplays(inventory);
+                }
             }
         }
         finally

@@ -9,6 +9,38 @@
       "value": "Панель управления кооперативным модом"
     },
     {
+      "key": "ui.sleep.retry",
+      "value": "Не удалось синхронизировать сон. Убедитесь, что оба игрока на базе, и повторите попытку."
+    },
+    {
+      "key": "ui.squad.ally",
+      "value": "Союзник"
+    },
+    {
+      "key": "ui.squad.down",
+      "value": "Ранен {0}с"
+    },
+    {
+      "key": "ui.squad.revivable",
+      "value": "Спасаем"
+    },
+    {
+      "key": "ui.squad.dead",
+      "value": "Погиб"
+    },
+    {
+      "key": "ui.squad.loading",
+      "value": "Загрузка"
+    },
+    {
+      "key": "ui.squad.away",
+      "value": "Другая зона"
+    },
+    {
+      "key": "ui.squad.sync",
+      "value": "Синхр."
+    },
+    {
       "key": "ui.window.playerStatus",
       "value": "Статус игроков"
     },
@@ -650,7 +682,15 @@
     },
     {
       "key": "ui.steam.searchPlaceholder",
-      "value": "Поиск по названию лобби или хоста"
+      "value": "Лобби, хост или друг"
+    },
+    {
+      "key": "ui.steam.filter.all",
+      "value": "Все"
+    },
+    {
+      "key": "ui.steam.filter.friendsPlaying",
+      "value": "Друзья в игре"
     },
     {
       "key": "ui.steam.joinButton",

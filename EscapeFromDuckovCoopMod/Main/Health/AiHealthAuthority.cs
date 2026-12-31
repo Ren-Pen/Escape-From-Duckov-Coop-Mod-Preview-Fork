@@ -64,11 +64,16 @@ public sealed partial class AISyncService
         if (!message.HasDamage || message.Damage.DamageValue < 0f ||
             float.IsNaN(message.Damage.DamageValue) || float.IsInfinity(message.Damage.DamageValue)) return;
         if (!CoopSyncDatabase.AI.TryGet(message.Id, out var entry) || entry == null || entry.Status == AIStatus.Dead) return;
-        Server_ApplyAiDamage(context, entry, message.Damage).Forget();
+        Server_ApplyAiDamage(context, entry, message.Damage, message.Trace).Forget();
     }
 
-    private async UniTaskVoid Server_ApplyAiDamage(RpcContext context, AISyncEntry entry, DamageForwardPayload payload)
+    private async UniTaskVoid Server_ApplyAiDamage(RpcContext context, AISyncEntry entry, DamageForwardPayload payload, AiHitTrace request)
     {
+        var startedMs = SteamHitTimings.NowMs;
+        // Preserve the inbound age before a possible asynchronous buff lookup.
+        var steam = context.Sender as SteamPeer;
+        var ageMs = steam?.ReceiveAgeMs ?? -1;
+        var overtakeMs = steam?.OvertakeMs ?? -1;
         var attacker = ResolveAttacker(context);
         var controller = entry.Controller;
         var character = controller ? controller.CharacterMainControl : null;
@@ -134,6 +139,20 @@ public sealed partial class AISyncService
             Damage = DamageForwardPayload.FromDamageInfo(resolvedDamage),
             ConfirmedDamage = confirmedDamage
         };
+        if (steam != null)
+        {
+            var replyAtMs = SteamHitTimings.NowMs;
+            var elapsed = replyAtMs - startedMs;
+            steam.Hits.HostProcessed(elapsed);
+            if (request.Id != 0)
+                confirmed.Trace = new AiHitTrace
+                {
+                    Id = request.Id, HostAgeMs = (float)ageMs, HostApplyMs = (float)elapsed,
+                    IncludePath = request.IncludePath, HostOvertakeMs = (float)overtakeMs,
+                    HostElapsedMs = replyAtMs - steam.CreatedAt * 1000d,
+                    HostQueueMs = (float)steam.SampleQueueMs()
+                };
+        }
         CoopTool.SendRpcTo(context.Sender, in confirmed);
     }
 }

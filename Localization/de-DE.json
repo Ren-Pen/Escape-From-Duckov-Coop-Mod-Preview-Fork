@@ -9,6 +9,38 @@
       "value": "Co-op-Mod-Kontrollpanel"
     },
     {
+      "key": "ui.sleep.retry",
+      "value": "Die Schlafzeit konnte nicht synchronisiert werden. Versucht es erneut, wenn beide in der Basis sind."
+    },
+    {
+      "key": "ui.squad.ally",
+      "value": "Teammitglied"
+    },
+    {
+      "key": "ui.squad.down",
+      "value": "K. o. {0}s"
+    },
+    {
+      "key": "ui.squad.revivable",
+      "value": "Rettbar"
+    },
+    {
+      "key": "ui.squad.dead",
+      "value": "Tot"
+    },
+    {
+      "key": "ui.squad.loading",
+      "value": "Lädt"
+    },
+    {
+      "key": "ui.squad.away",
+      "value": "Außerhalb"
+    },
+    {
+      "key": "ui.squad.sync",
+      "value": "Abgleich"
+    },
+    {
       "key": "ui.window.playerStatus",
       "value": "Spielerstatus"
     },
@@ -650,7 +682,15 @@
     },
     {
       "key": "ui.steam.searchPlaceholder",
-      "value": "Nach Lobby- oder Hostname suchen"
+      "value": "Lobby, Host oder Freund"
+    },
+    {
+      "key": "ui.steam.filter.all",
+      "value": "Alle"
+    },
+    {
+      "key": "ui.steam.filter.friendsPlaying",
+      "value": "Freunde im Spiel"
     },
     {
       "key": "ui.steam.joinButton",

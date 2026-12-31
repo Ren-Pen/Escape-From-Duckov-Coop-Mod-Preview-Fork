@@ -121,7 +121,11 @@ internal static class SharedHomeEquipment
                 finally
                 {
                     try { if (added != null) SharedHomePendingItems.Restore(added, inv); }
-                    finally { inv.Loading = wasLoading; }
+                    finally
+                    {
+                        inv.Loading = wasLoading;
+                        if (pendingItems != null && !wasLoading) SharedStorageBatch.RefreshDisplays(inv);
+                    }
                 }
             });
         }

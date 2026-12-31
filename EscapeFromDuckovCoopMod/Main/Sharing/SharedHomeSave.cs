@@ -34,6 +34,9 @@ internal static class SharedHomeSave
         key.StartsWith("ConstructionSite_") || key.StartsWith("NoteIndex") || SharedHomeWorld.ValueKey(key);
 
     internal static void ResetPublished() => PublishedValues.Clear();
+    // An expired guest view may have missed a previous shop update. Include
+    // this shop and a fresh host timestamp in the next ordinary delta.
+    internal static void RepublishShop(string merchant) => PublishedValues.Remove("StockShop_" + merchant);
     internal static byte[] Capture(bool full = false, bool collect = true)
     {
         Capturing = true;
@@ -70,7 +73,7 @@ internal static class SharedHomeSave
             unlocks["Difficulty/RageUnlocked"] = SavesSystem.LoadGlobal<bool>("Difficulty/RageUnlocked");
             Add("SharedHomeGlobalUnlocks", unlocks);
             Add("SharedHomeFlagKeys", SharedHomeWorld.FlagKeys);
-            if (selected.GetKeys().Any(key => key.StartsWith("PerkTree_")))
+            if (selected.GetKeys().Any(key => key.StartsWith("PerkTree_") || key.StartsWith("StockShop_")))
                 selected.Save(SharedHomePerkClock.Key, DateTime.UtcNow.ToBinary());
             if (full) selected.Save("SharedHomeFull", true);
             return selected.GetKeys().Length == 0 ? null : selected.LoadRawBytes();
@@ -165,6 +168,10 @@ internal static class SharedHomeSave
         if (_personal == null) return;
         ES3File.cachedFiles[_path] = _personal;
         if (_personalGlobal != null) ES3File.cachedFiles[SavesSystem.GlobalSaveDataFilePath] = _personalGlobal;
+        // The scene is being destroyed. Do not call BlackMarket.Load or start
+        // any scene reloads. Keep OverlayActive true so late save callbacks
+        // cannot write guest state over the restored personal files on disk.
+        if (NetService.QuittingSharedGuest && !Visiting) return;
         _personal = null;
         _personalGlobal = null;
         LastValues.Clear();
@@ -218,7 +225,7 @@ internal static class SharedHomeSave
         if (PerkTreeManager.Instance)
             foreach (var tree in PerkTreeManager.Instance.perkTrees)
                 if (tree && Has("PerkTree_" + tree.ID)) SharedHomePerks.Reload(tree);
-        if (Has("QuestData")) SharedHomeQuests.Reload();
+        if (Has("QuestData")) SharedHomeQuests.Reload(changed != null);
         if (Has("EconomyData"))
         {
             var previous = EconomyManager.Money;
@@ -255,6 +262,7 @@ internal static class SharedHomeSave
         {
             PlayerStorageBuffer.LoadBuffer();
             (AccessTools.Field(typeof(PlayerStorage), "OnTakeBufferItem").GetValue(null) as Action)?.Invoke();
+            if (SharedHome.Guest) CoopSessionLog.Write("Storage", $"Locker synced entries={PlayerStorage.IncomingItemBuffer.Count}");
         }
         // Warehouse replicas are updated by the existing authoritative inventory protocol.
         if (changed == null && !SharedHome.Guest) Load(PlayerStorage.Instance);

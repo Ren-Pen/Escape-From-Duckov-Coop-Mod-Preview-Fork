@@ -20,9 +20,13 @@ internal static class SharedHomeCompatibility
     }
     private static readonly Dictionary<NetPeer, Pending> Waiting = new();
     private static readonly HashSet<NetPeer> Accepted = new();
+    // Older hosts send an empty Kind 8 acknowledgement. Older clients ignore its data.
+    private static readonly byte[] LoadoutFeature = { (byte)'L', (byte)'D', 1 };
+    private static SteamPeer _packingHost;
     private static bool _clientReady;
     private static float _clientDeadline;
     internal static bool ClientReady => _clientReady;
+    internal static bool CanPackLoadout(SteamPeer host) => _clientReady && host != null && host == _packingHost;
     internal static bool Allows(NetPeer peer) => !SharedHome.Enabled ||
         (NetService.Instance.IsServer ? peer != null && Accepted.Contains(peer) : _clientReady);
 
@@ -59,6 +63,7 @@ internal static class SharedHomeCompatibility
     {
         Waiting.Clear();
         Accepted.Clear();
+        _packingHost = null;
         _clientReady = false;
         _clientDeadline = 0;
     }
@@ -68,11 +73,13 @@ internal static class SharedHomeCompatibility
     }
     internal static void PeerDisconnected(NetPeer peer)
     {
+        if (peer == _packingHost) _packingHost = null;
         Waiting.Remove(peer);
         Accepted.Remove(peer);
     }
     internal static void BeginClient()
     {
+        _packingHost = null;
         _clientReady = false;
         _clientDeadline = Time.unscaledTime + 60f;
         try { SharedHome.SendPrivate(7, Encode(Capture())); }
@@ -107,7 +114,7 @@ internal static class SharedHomeCompatibility
             {
                 Waiting.Remove(peer);
                 Accepted.Add(peer);
-                SharedHome.SendPrivate(8, Array.Empty<byte>(), peer);
+                SharedHome.SendPrivate(8, peer is SteamPeer ? LoadoutFeature : Array.Empty<byte>(), peer);
                 SharedHome.PeerValidated(peer);
             }
         }
@@ -115,6 +122,9 @@ internal static class SharedHomeCompatibility
             peer.Disconnect();
         else if (!server && kind == 8 && _clientDeadline > 0 && !_clientReady)
         {
+            if (peer is SteamPeer host && host == NetService.Instance.connectedPeer &&
+                data != null && data.AsSpan().SequenceEqual(LoadoutFeature))
+                _packingHost = host;
             _clientReady = true;
             _clientDeadline = 0;
             Send_ClientStatus.Instance.SendClientStatusUpdate();

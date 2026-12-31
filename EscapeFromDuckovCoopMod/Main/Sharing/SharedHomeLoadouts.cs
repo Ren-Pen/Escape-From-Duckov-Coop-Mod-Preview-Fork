@@ -280,7 +280,7 @@ internal static class SharedHomeLoadouts
         Players.Clear();
         LastReports.Clear();
         NewPlayers.Clear();
-        if (personal != null && CharacterMainControl.Main?.CharacterItem)
+        if (!NetService.QuittingSharedGuest && personal != null && CharacterMainControl.Main?.CharacterItem)
         {
             Restoring = true;
             RestoreItem(personal, CharacterMainControl.Main.CharacterItem, _generation, true).Forget();

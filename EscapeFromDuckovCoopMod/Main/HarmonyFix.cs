@@ -336,20 +336,24 @@ internal static class Patch_PauseMenuShow_AlwaysFalse
         if (mod == null || !mod.networkStarted) return;
 
         mod.Pausebool = true;
+        PauseGameplayInput.Open();
     }
 }
 
-[HarmonyPatch(typeof(PauseMenu), "Hide")]
-internal static class Patch_PauseMenuHide_AlwaysFalse
+// Position recovery calls PauseMenu.Instance.Close() directly, bypassing Hide().
+[HarmonyPatch(typeof(UIPanel), nameof(UIPanel.Close))]
+internal static class Patch_PauseMenuClose
 {
     [HarmonyPriority(Priority.First)]
     [HarmonyPostfix]
-    private static void Postfix()
+    private static void Postfix(UIPanel __instance)
     {
+        if (__instance is not PauseMenu) return;
         var mod = ModBehaviourF.Instance;
-        if (mod == null || !mod.networkStarted) return;
+        if (mod == null || !mod.Pausebool) return;
 
         mod.Pausebool = false;
+        PauseGameplayInput.Close();
     }
 }
 

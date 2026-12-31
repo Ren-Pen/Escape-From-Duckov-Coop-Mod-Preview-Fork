@@ -52,7 +52,7 @@ internal sealed class NativeSteamSocketsApi : ISteamSocketsApi
         finally { pinned.Free(); }
     }
 
-    public bool Receive(Action<uint, byte[], int> dispatch)
+    public bool Receive(Action<uint, byte[], int, SteamArrival> dispatch)
     {
         if (SteamNetworkingSockets.ReceiveMessagesOnPollGroup(_group, _messages, 1) <= 0) return false;
         var pointer = _messages[0];
@@ -62,12 +62,17 @@ internal sealed class NativeSteamSocketsApi : ISteamSocketsApi
             var message = SteamNetworkingMessage_t.FromIntPtr(pointer);
             if (message.m_cbSize < SteamPacketCodec.HeaderSize || message.m_cbSize > SteamPacketCodec.MaxMessageSize)
             {
-                dispatch(message.m_conn.m_HSteamNetConnection, Array.Empty<byte>(), 0);
+                dispatch(message.m_conn.m_HSteamNetConnection, Array.Empty<byte>(), 0, default);
                 return true;
             }
+            // Both timestamps are in Steam's local clock domain, not Stopwatch time.
+            var received = message.m_usecTimeReceived.m_SteamNetworkingMicroseconds;
+            var now = SteamNetworkingUtils.GetLocalTimestamp().m_SteamNetworkingMicroseconds;
+            var ageMs = received > 0 && now >= received ? (now - received) / 1000d : -1d;
             buffer = ArrayPool<byte>.Shared.Rent(message.m_cbSize);
             Marshal.Copy(message.m_pData, buffer, 0, message.m_cbSize);
-            dispatch(message.m_conn.m_HSteamNetConnection, buffer, message.m_cbSize);
+            var arrival = new SteamArrival(message.m_nMessageNumber, received, message.m_idxLane, ageMs);
+            dispatch(message.m_conn.m_HSteamNetConnection, buffer, message.m_cbSize, arrival);
             return true;
         }
         finally

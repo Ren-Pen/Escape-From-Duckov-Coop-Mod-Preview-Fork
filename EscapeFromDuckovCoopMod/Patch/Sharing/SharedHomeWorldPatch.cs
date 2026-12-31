@@ -58,8 +58,53 @@ internal static class SharedHomeShopRegisterPatch
 [HarmonyPatch(typeof(StockShop), "RefreshIfNeeded")]
 internal static class SharedHomeShopRefreshPatch
 {
-    private static bool Prefix() => !SharedHome.Guest;
+    private static bool Prefix(StockShop __instance)
+    {
+        if (!SharedHome.Guest) return true;
+        SharedHomeShopRefresh.Check(__instance, opening: true);
+        return false;
+    }
     private static void Postfix() => SharedHome.MarkDirty();
+}
+
+// Start can otherwise roll a second, local stock list after loading the host's save.
+[HarmonyPatch(typeof(StockShop), "Start")]
+internal static class SharedHomeShopStartPatch
+{
+    private static void Prefix(ref bool ___refreshStockOnStart, out bool __state)
+    {
+        __state = ___refreshStockOnStart && SharedHome.Guest && SharedHomeSave.OverlayActive;
+        if (__state) ___refreshStockOnStart = false;
+    }
+
+    private static void Finalizer(ref bool ___refreshStockOnStart, bool __state)
+    {
+        if (__state) ___refreshStockOnStart = true;
+    }
+}
+
+[HarmonyPatch(typeof(StockShop), nameof(StockShop.TimeSinceLastRefresh), MethodType.Getter)]
+internal static class SharedHomeShopClockPatch
+{
+    private static bool Prefix(long ___lastTimeRefreshedStock, ref TimeSpan __result)
+    {
+        if (!SharedHomeSave.OverlayActive || !SharedHomePerkClock.TryServerTime(out var now)) return true;
+        var elapsed = now - DateTime.FromBinary(___lastTimeRefreshedStock);
+        __result = elapsed > TimeSpan.Zero ? elapsed : TimeSpan.Zero;
+        return false;
+    }
+}
+
+[HarmonyPatch(typeof(Duckov.Economy.UI.StockShopView), "FixedUpdate")]
+internal static class SharedHomeShopViewPatch
+{
+    private static float _nextCheck;
+    private static void Postfix(Duckov.Economy.UI.StockShopView __instance)
+    {
+        if (Time.unscaledTime < _nextCheck || Duckov.UI.View.ActiveView != __instance) return;
+        _nextCheck = Time.unscaledTime + .5f;
+        if (SharedHome.Active) SharedHomeShopRefresh.Check(__instance.Target, opening: false);
+    }
 }
 
 [HarmonyPatch(typeof(StockShop), nameof(StockShop.Buy))]

@@ -58,6 +58,9 @@ public static class RPCAI
     public static void HandleHealthBroadcast(RpcContext context, AIHealthBroadcastRpc message)
     {
         if (context.IsServer) return;
+        if (message.HasDamage && message.ConfirmedDamage > 0f && context.Sender is SteamPeer peer)
+            peer.Hits.Confirm(message.Id, in message.Damage, SteamHitTimings.NowMs, message.Trace,
+                peer.ReceiveAgeMs, peer.OvertakeMs);
         COOPManager.AI?.Client_HandleHealthBroadcast(message);
     }
 

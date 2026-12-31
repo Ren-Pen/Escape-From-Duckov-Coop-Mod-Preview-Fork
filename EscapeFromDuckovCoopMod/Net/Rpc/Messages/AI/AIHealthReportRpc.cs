@@ -13,6 +13,7 @@ public struct AIHealthReportRpc : IRpcMessage
     public bool IsDead;
     public bool HasDamage;
     public DamageForwardPayload Damage;
+    internal AiHitTrace Trace;
 
     public void Serialize(NetDataWriter writer)
     {
@@ -25,6 +26,7 @@ public struct AIHealthReportRpc : IRpcMessage
         writer.Put(HasDamage);
         if (HasDamage)
             Damage.Serialize(writer);
+        Trace.Write(writer, false);
     }
 
     public void Deserialize(NetPacketReader reader)
@@ -41,5 +43,6 @@ public struct AIHealthReportRpc : IRpcMessage
             Damage = default;
             Damage.Deserialize(reader);
         }
+        Trace = AiHitTrace.Read(reader, false);
     }
 }

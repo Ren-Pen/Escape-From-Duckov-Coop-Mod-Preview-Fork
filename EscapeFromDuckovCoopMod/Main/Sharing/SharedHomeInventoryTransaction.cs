@@ -13,17 +13,19 @@ internal static class SharedHomeInventoryTransaction
     private static UniTaskCompletionSource<bool> _completion;
     private static string _token;
     private static SharedHomePendingItems _pendingItems;
+    private static SharedHomeStorageStoreAll.DepositPlan _deposit;
     private static bool _running;
     private static int _generation;
     private static Item _costCharacter;
     private static Inventory[] _costInventories;
     internal static bool Busy => _completion != null;
 
-    internal static UniTask<bool> Request(string action, object arguments)
+    internal static UniTask<bool> Request(string action, object arguments, SharedHomeStorageStoreAll.DepositPlan deposit = null)
     {
         if (Busy || !SharedHomeLoadouts.Ready || !SharedHomeSafeInventory.Ready) return UniTask.FromResult(false);
         var profile = Convert.ToBase64String(SharedHomeLoadouts.Report());
         _pendingItems = new SharedHomePendingItems(CharacterMainControl.Main.CharacterItem, PetProxy.PetInventory);
+        _deposit = deposit;
         _token = Guid.NewGuid().ToString("N");
         var completion = _completion = new UniTaskCompletionSource<bool>();
         var args = JObject.FromObject(arguments);
@@ -84,6 +86,7 @@ internal static class SharedHomeInventoryTransaction
                 var item = await ItemTreeData.InstantiateAsync(entry.itemTreeData);
                 if (!item || !safe.AddAt(item, entry.inventoryPosition)) throw new InvalidOperationException("Transaction safe inventory could not load");
             }
+            if (!Current()) return;
             if (safeData.lockedIndexes != null) safe.lockedIndexes.AddRange(safeData.lockedIndexes);
             var success = action == "costTaker"
                 ? SharedHomeCostTakers.Execute(args, character, safe, peer, Current)
@@ -164,12 +167,17 @@ internal static class SharedHomeInventoryTransaction
                 SharedHomeLoadouts.MatchesContext(profile.Load<string>("context"));
             if (!Current()) { accepted = false; return; }
             var main = CharacterMainControl.Main;
-            var heldSlot = main.CurrentHoldItemAgent?.Item?.PluggedIntoSlot?.Key;
-            await SharedHomeEquipment.LoadInto(profile.Load<ItemTreeData>("character"), main.CharacterItem, Current, _pendingItems);
-            if (!Current()) return;
-            if (heldSlot != null) main.ChangeHoldItem(main.CharacterItem.Slots.GetSlot(heldSlot)?.Content);
-            await SharedHomeSafeInventory.Restore(profile, Current, _pendingItems);
-            if (!Current()) return;
+            var result = profile.Load<ItemTreeData>("character");
+            if (_deposit == null || !_deposit.TryApply(main.CharacterItem.Inventory, result))
+            {
+                if (_deposit != null) CoopSessionLog.Write("StoreAll", "guest full reconciliation");
+                var heldSlot = main.CurrentHoldItemAgent?.Item?.PluggedIntoSlot?.Key;
+                await SharedHomeEquipment.LoadInto(result, main.CharacterItem, Current, _pendingItems);
+                if (!Current()) return;
+                if (heldSlot != null) main.ChangeHoldItem(main.CharacterItem.Slots.GetSlot(heldSlot)?.Content);
+                await SharedHomeSafeInventory.Restore(profile, Current, _pendingItems);
+                if (!Current()) return;
+            }
             (AccessTools.Field(typeof(ItemUtilities), "OnPlayerItemOperation").GetValue(null) as Action)?.Invoke();
         }
         catch (Exception error)
@@ -194,6 +202,7 @@ internal static class SharedHomeInventoryTransaction
         _completion = null;
         _token = null;
         _pendingItems = null;
+        _deposit = null;
         completion?.TrySetResult(result);
     }
 

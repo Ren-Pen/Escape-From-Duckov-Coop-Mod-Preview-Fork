@@ -30,7 +30,11 @@ internal static class SteamPacketCodec
             return false;
         kind = (SteamPacketKind)buffer[2];
         delivery = (DeliveryMethod)buffer[3];
-        if (kind < SteamPacketKind.Hello || kind > SteamPacketKind.Data || !Enum.IsDefined(typeof(DeliveryMethod), delivery)) return false;
+        if (kind < SteamPacketKind.Hello || kind > SteamPacketKind.Data) return false;
+        // Avoid boxing and reflection on every received packet. Only these five
+        // delivery values have corresponding sequence slots on SteamPeer.
+        if (delivery is not (DeliveryMethod.ReliableUnordered or DeliveryMethod.Sequenced or
+            DeliveryMethod.ReliableOrdered or DeliveryMethod.ReliableSequenced or DeliveryMethod.Unreliable)) return false;
         sequence = BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(4, 4));
         return true;
     }

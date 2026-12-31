@@ -361,6 +361,13 @@ public class Weather
         return true;
     }
 
+    internal void PublishAfterSleep()
+    {
+        if (!networkStarted || !IsServer) return;
+        SendClockState(null, true);
+        SendWeatherState(null, true);
+    }
+
     private void SendClockState(NetPeer target, bool force)
     {
         if (!TrySampleClock(out var day, out var seconds, out var timeScale)) return;

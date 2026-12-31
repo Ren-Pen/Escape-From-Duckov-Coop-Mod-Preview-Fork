@@ -22,31 +22,42 @@ namespace EscapeFromDuckovCoopMod;
 [HarmonyPatch(typeof(CharacterInputControl), "Update")]
 internal static class Patch_CharacterInputControl_Update_ChatBlock
 {
-    private static bool _forcedDisable;
+    private static PlayerInput _disabledByChat;
+
+    internal static void Capture()
+    {
+        if (!CharacterInputControl.Instance || !GameManager.Instance) return;
+        var playerInput = GameManager.MainPlayerInput;
+        if (!playerInput || !playerInput.enabled) return;
+        _disabledByChat = playerInput;
+        playerInput.enabled = false;
+        // Suppress cached held fire and movement, including the release
+        // callbacks caused by disabling the gameplay action map.
+        PauseGameplayInput.Open();
+        var manager = CharacterInputControl.Instance.inputManager;
+        if (manager)
+        {
+            manager.SetMoveInput(Vector2.zero);
+            manager.SetRunInput(false);
+        }
+    }
+
+    internal static void Release()
+    {
+        var previous = _disabledByChat;
+        _disabledByChat = null;
+        if (previous && !previous.enabled && GameManager.Instance && GameManager.MainPlayerInput == previous)
+            previous.enabled = true;
+    }
 
     private static bool Prefix()
     {
-        var typing = MModUI.Instance != null && MModUI.Instance.IsChatTyping();
-        var playerInput = GameManager.MainPlayerInput;
-
-        if (typing)
+        if (MModUI.Instance && MModUI.Instance.IsChatTyping())
         {
-            if (playerInput != null && playerInput.enabled)
-            {
-                playerInput.enabled = false;
-                _forcedDisable = true;
-            }
-
-            return false; // skip original Update while typing
+            Capture();
+            return false;
         }
-
-        if (_forcedDisable)
-        {
-            if (playerInput != null && !playerInput.enabled)
-                playerInput.enabled = true;
-            _forcedDisable = false;
-        }
-
+        if (_disabledByChat) Release();
         return true;
     }
 }

@@ -77,8 +77,6 @@ public static class CreateRemoteCharacter
             var cmc = instance.GetComponent<CharacterMainControl>();
             COOPManager.StripAllHandItems(cmc);
 
-            var w = new SimplePointOfInterest();
-
             //cmc.SetTeam(Teams.middle);
 
             // Debug.Log(peer.EndPoint.ToString() + " CreateRemoteCharacterForClient");
@@ -366,9 +364,11 @@ public static class CreateRemoteCharacter
 
     public static void CreateMapElement(CharacterMainControl mainCharacter,Color color,Sprite characterMapIcon,string Name)
     {
-        if (MultiSceneCore.Instance != null)
+        if (MultiSceneCore.Instance != null && mainCharacter)
         {
-            SimplePointOfInterest simplePointOfInterest = mainCharacter.gameObject.AddComponent<SimplePointOfInterest>();
+            // Keep the player marker on the actual character, even after a refresh.
+            if (!mainCharacter.TryGetComponent<SimplePointOfInterest>(out var simplePointOfInterest))
+                simplePointOfInterest = mainCharacter.gameObject.AddComponent<SimplePointOfInterest>();
             simplePointOfInterest.Color = color;
             simplePointOfInterest.ShadowColor = color;
             simplePointOfInterest.ShadowDistance = 0f;

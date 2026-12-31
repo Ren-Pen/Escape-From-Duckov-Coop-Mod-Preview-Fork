@@ -70,6 +70,10 @@ public class HealthM : MonoBehaviour
         return remote && LocalPlayerManager.Instance.IsAlive(remote.GetComponent<CharacterMainControl>());
     }
 
+    internal bool TryReadHealth(string playerId, out (float max, float cur) hp) =>
+        _playerSnapshots.TryGetValue(playerId, out hp) && hp.max > 0 && hp.max < float.PositiveInfinity &&
+        hp.cur >= 0 && hp.cur <= hp.max;
+
     public void NotifyLocalHealthChanged(Health health, DamageInfo? damage)
     {
         if (!networkStarted || health == null) return;

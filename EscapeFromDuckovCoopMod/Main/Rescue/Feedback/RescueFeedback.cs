@@ -117,7 +117,7 @@ internal static class RescueFeedback
             var (row, fade, time) = Notices[i];
             var age = Time.unscaledTime - time;
             fade.alpha = Mathf.SmoothStep(0, 1, age / .18f) * Mathf.Clamp01((5 - age) / .35f);
-            row.anchoredPosition = new Vector2(22 - 20 * (1 - fade.alpha), -144 - i * 43);
+            row.anchoredPosition = new Vector2(22 - 20 * (1 - fade.alpha), -Mathf.Max(144, SquadHud.NoticeTop) - i * 43);
         }
     }
 

@@ -9,6 +9,38 @@
       "value": "協力Mod コントロールパネル"
     },
     {
+      "key": "ui.sleep.retry",
+      "value": "睡眠時間を同期できませんでした。双方が拠点にいることを確認して再試行してください。"
+    },
+    {
+      "key": "ui.squad.ally",
+      "value": "味方"
+    },
+    {
+      "key": "ui.squad.down",
+      "value": "ダウン {0}秒"
+    },
+    {
+      "key": "ui.squad.revivable",
+      "value": "蘇生可能"
+    },
+    {
+      "key": "ui.squad.dead",
+      "value": "死亡"
+    },
+    {
+      "key": "ui.squad.loading",
+      "value": "読込中"
+    },
+    {
+      "key": "ui.squad.away",
+      "value": "別エリア"
+    },
+    {
+      "key": "ui.squad.sync",
+      "value": "同期中"
+    },
+    {
       "key": "ui.window.playerStatus",
       "value": "プレイヤーステータス"
     },
@@ -650,7 +682,15 @@
     },
     {
       "key": "ui.steam.searchPlaceholder",
-      "value": "ロビー名またはホスト名で検索"
+      "value": "ロビー・ホスト・フレンド検索"
+    },
+    {
+      "key": "ui.steam.filter.all",
+      "value": "すべて"
+    },
+    {
+      "key": "ui.steam.filter.friendsPlaying",
+      "value": "フレンドが参加中"
     },
     {
       "key": "ui.steam.joinButton",

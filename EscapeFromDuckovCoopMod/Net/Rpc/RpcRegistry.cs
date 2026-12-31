@@ -54,6 +54,8 @@ public static class RpcRegistry
         Register<SpectatorForceEndRpc>(RPCScene.HandleSpectatorForceEnd);
         Register<EnvSnapshotRequestRpc>(RPCEnvironment.HandleSnapshotRequest);
         Register<EnvClockStateRpc>(RPCEnvironment.HandleClockState);
+        Register<EnvSleepRequestRpc>(SleepSync.OnRequest);
+        Register<EnvSleepResultRpc>(SleepSync.OnResult);
         Register<EnvWeatherStateRpc>(RPCEnvironment.HandleWeatherState);
         Register<EnvLootChunkRpc>(RPCEnvironment.HandleLootChunk);
         Register<EnvDoorChunkRpc>(RPCEnvironment.HandleDoorChunk);
@@ -92,6 +94,8 @@ public static class RpcRegistry
         Register<ItemDropSnapshotRequestRpc>(RPCItem.HandleDropSnapshotRequest);
         Register<ItemDropSnapshotChunkRpc>(RPCItem.HandleDropSnapshotChunk);
         Register<AISnapshotRequestRpc>(RPCAI.HandleSnapshotRequest);
+        Register<EnemyMapRequestRpc>(EnemyMapSync.OnRequest);
+        Register<EnemyMapPageRpc>(EnemyMapSync.OnPage);
         Register<AISnapshotChunkRpc>(RPCAI.HandleSnapshotChunk);
         Register<AIActivationRequestRpc>(RPCAI.HandleActivationRequest);
         Register<AISpawnerTriggerRequestRpc>(RPCAI.HandleSpawnerTriggerRequest);
@@ -148,6 +152,18 @@ public static class RpcRegistry
             return false;
 
         if (context.IsServer && op != Op.SHARED_HOME && !SharedHomeCompatibility.Allows(context.Sender)) return true;
+        // Optional map packets must not interrupt the receive loop, including
+        // on direct connections where there is no Steam packet exception guard.
+        if (op == Op.AI_MAP_PAGE || op == Op.AI_MAP_REQUEST)
+        {
+            if (context.IsServer != (op == Op.AI_MAP_REQUEST)) return true;
+            try { descriptor.Invoker(context, reader); }
+            catch (Exception ex) when (ex is System.IO.InvalidDataException or ArgumentException or IndexOutOfRangeException)
+            {
+                return true;
+            }
+            return true;
+        }
         descriptor.Invoker(context, reader);
         return true;
     }

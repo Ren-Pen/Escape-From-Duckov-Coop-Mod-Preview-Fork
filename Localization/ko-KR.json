@@ -9,6 +9,38 @@
       "value": "멀티플레이 모드 제어판"
     },
     {
+      "key": "ui.sleep.retry",
+      "value": "수면 시간을 동기화하지 못했습니다. 두 플레이어 모두 기지에 있는지 확인한 뒤 다시 시도하세요."
+    },
+    {
+      "key": "ui.squad.ally",
+      "value": "팀원"
+    },
+    {
+      "key": "ui.squad.down",
+      "value": "쓰러짐 {0}초"
+    },
+    {
+      "key": "ui.squad.revivable",
+      "value": "소생 가능"
+    },
+    {
+      "key": "ui.squad.dead",
+      "value": "사망"
+    },
+    {
+      "key": "ui.squad.loading",
+      "value": "로딩 중"
+    },
+    {
+      "key": "ui.squad.away",
+      "value": "다른 구역"
+    },
+    {
+      "key": "ui.squad.sync",
+      "value": "동기화 중"
+    },
+    {
       "key": "ui.window.playerStatus",
       "value": "플레이어 상태"
     },
@@ -650,7 +682,15 @@
     },
     {
       "key": "ui.steam.searchPlaceholder",
-      "value": "로비 이름 또는 호스트 이름으로 검색"
+      "value": "로비, 호스트, 친구 검색"
+    },
+    {
+      "key": "ui.steam.filter.all",
+      "value": "전체"
+    },
+    {
+      "key": "ui.steam.filter.friendsPlaying",
+      "value": "친구가 플레이 중"
     },
     {
       "key": "ui.steam.joinButton",

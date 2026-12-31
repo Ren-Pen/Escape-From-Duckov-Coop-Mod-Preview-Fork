@@ -8,7 +8,8 @@ namespace EscapeFromDuckovCoopMod
     {
         public static void HandleSceneVoteStart(RpcContext context, SceneVoteStartRpc message)
         {
-            if (context.IsServer) return;
+            if (context.IsServer || context.Service == null || context.Sender == null ||
+                context.Sender != context.Service.connectedPeer) return;
 
             var net = SceneNet.Instance;
             if (net == null) return;
@@ -42,14 +43,18 @@ namespace EscapeFromDuckovCoopMod
         public static void HandleSceneReadySet(RpcContext context, SceneReadySetRpc message)
         {
             var net = SceneNet.Instance;
-            if (net == null) return;
+            if (net == null || !net.sceneVoteActive || context.Service == null ||
+                context.Sender?.ConnectionState != ConnectionState.Connected) return;
 
             if (context.IsServer)
             {
+                // Legacy guests do not include a round number in ready updates.
+                if (message.VoteId != 0 && message.VoteId != net.VoteId) return;
                 net.Server_OnSceneReadySet(context.Sender, message.IsReady);
                 return;
             }
 
+            if (context.Sender != context.Service.connectedPeer || message.VoteId != net.VoteId) return;
             var pid = message.PlayerId ?? string.Empty;
             if (!net.sceneReady.ContainsKey(pid) && net.sceneParticipantIds.Contains(pid))
                 net.sceneReady[pid] = false;
@@ -78,24 +83,20 @@ namespace EscapeFromDuckovCoopMod
         public static void HandleSceneVoteCancel(RpcContext context, SceneVoteCancelRpc message)
         {
             var net = SceneNet.Instance;
-            if (net == null) return;
+            if (net == null || !net.sceneVoteActive || context.Service == null || !context.Service.networkStarted ||
+                context.Sender?.ConnectionState != ConnectionState.Connected || message.VoteId != net.VoteId) return;
+
+            // Map selection has its own token, cost rollback and commit barrier.
+            if (net.sceneLocationName == "OnPointerClick" || TeleporterTravel.IsActive) return;
 
             if (context.IsServer)
             {
-                net.sceneVoteActive = false;
-                net.sceneParticipantIds.Clear();
-                net.sceneReady.Clear();
-                net.localReady = false;
-                EscapeFromDuckovCoopMod.Utils.SceneTriggerResetter.ResetAllSceneTriggers();
+                if (message.VoteId == 0 || !net.sceneParticipantIds.Contains(context.Service.GetPlayerId(context.Sender))) return;
+                net.CancelVote();
                 return;
             }
 
-            net.Client_OnVoteCancelled();
-
-            if (Spectator.Instance._spectatorActive && Spectator.Instance._spectatorEndOnVotePending)
-            {
-                Spectator.Instance._spectatorEndOnVotePending = false;
-            }
+            if (context.Sender == context.Service.connectedPeer) net.Client_OnVoteCancelled();
         }
 
         public static void HandleSpectatorForceEnd(RpcContext context, SpectatorForceEndRpc message)

@@ -243,6 +243,8 @@ public class NetService : MonoBehaviour, ICoopNetworkListener, IModNetworkServic
         var roomClosed = !IsServer && peer == connectedPeer && disconnectedNetwork?.RoomClosedBy == peer;
         if (IsServer || connectedPeer == peer) RaidItemRecovery.Disconnected();
         SharedHomeCompatibility.PeerDisconnected(peer);
+        EnemyMapSync.PeerDisconnected(peer);
+        SleepSync.PeerDisconnected(peer);
         SharedHomeTransfer.PeerDisconnected(peer);
         TeleporterTravel.PeerDisconnected(peer);
         SharedHomeStorage.PeerDisconnected(peer);
@@ -532,9 +534,22 @@ public class NetService : MonoBehaviour, ICoopNetworkListener, IModNetworkServic
         }
     }
 
+    // Only set on actual process exit. Leaving a room and reconnecting still
+    // require the complete personal scene restore.
+    internal static bool QuittingSharedGuest { get; private set; }
+
     private void OnApplicationQuit()
     {
-        if (networkStarted && (IsServer || !SharedHome.Enabled)) StopNetwork();
+        if (!networkStarted) return;
+        if (IsServer || !SharedHome.Enabled)
+        {
+            StopNetwork();
+            return;
+        }
+        QuittingSharedGuest = true;
+        // Shared guests finish teardown in OnDestroy, after scene objects may
+        // already be gone. Save the last partial interval while it is available.
+        if (netManager is SteamSocketsTransport steam) steam.FlushQuitMetrics();
     }
 
     public void StopNetwork(bool leaveSteamLobby = true) => StopNetworkCore(leaveSteamLobby, false);
@@ -543,9 +558,10 @@ public class NetService : MonoBehaviour, ICoopNetworkListener, IModNetworkServic
 
     private void StopNetworkCore(bool leaveSteamLobby, bool intentional)
     {
+        SleepSync.Reset();
         if (networkStarted) CoopSessionLog.Write("Connection", $"Stopping role={(IsServer ? "host" : "client")}");
         using var stopping = ConnectionRecovery.Stopping();
-        var returnToMenu = SharedHome.Guest;
+        var returnToMenu = !QuittingSharedGuest && SharedHome.Guest;
         var disconnectedNetwork = netManager;
         LateJoinScene.Reset();
         SpectatorTravel.Reset();

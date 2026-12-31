@@ -195,10 +195,19 @@ public static class SharedHome
         SharedHomeTransfer.Send(message);
         return true;
     }
-    internal static void SendPrivate(byte kind, byte[] data, NetPeer peer = null)
+    internal static void SendPrivate(byte kind, byte[] data, NetPeer target = null)
     {
         var message = new SharedHomeRpc { Kind = kind, Session = _session, Data = data };
-        SharedHomeTransfer.Send(message, peer);
+        if (kind == 6 && data != null && target == null && Guest && NetService.Instance.connectedPeer is SteamPeer peer)
+        {
+            if (SharedHomeCompatibility.CanPackLoadout(peer) && SharedLoadoutPacking.TryPack(data, out var packed))
+            {
+                message.Revision = SharedLoadoutPacking.Revision;
+                message.Data = packed;
+            }
+            peer.Traffic.Loadout(data.Length, message.Data.Length);
+        }
+        SharedHomeTransfer.Send(message, target);
     }
     internal static void Reply(NetPeer peer, byte[] data)
     {
@@ -216,6 +225,20 @@ public static class SharedHome
         if (Active && message.Session == _session && (message.Kind >= 4 && message.Kind <= 6 || message.Kind == 11))
         {
             if (context.IsServer && context.Sender == null) return;
+            if (message.Kind == 6)
+            {
+                if (!context.IsServer) return;
+                if (message.Revision != 0)
+                {
+                    if (context.Sender is not SteamPeer || message.Revision != SharedLoadoutPacking.Revision ||
+                        !SharedLoadoutPacking.TryUnpack(message.Data, out var raw))
+                    {
+                        CoopSessionLog.Write("SharedSave", "Rejected invalid packed loadout");
+                        return;
+                    }
+                    message.Data = raw;
+                }
+            }
             SharedHomeLoadouts.Receive(context.Sender, message.Kind, message.Data);
             return;
         }

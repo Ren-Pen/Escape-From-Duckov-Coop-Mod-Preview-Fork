@@ -39,6 +39,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
     private CoopGeneralSettings _defaultGeneral;
     private LootTuningSettings _defaultLootSettings;
     private bool _visible = false;
+    internal bool IsSettingsVisible => _visible;
 
     private readonly Dictionary<string, GameObject> _pageRoots = new();
     private readonly Dictionary<string, LayoutElement> _pageRootLayouts = new();

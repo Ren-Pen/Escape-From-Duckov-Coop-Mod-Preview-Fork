@@ -294,7 +294,7 @@ public class ModBehaviourF : MonoBehaviour
         COOPManager.GrenadeM.ProcessPendingGrenades();
 
         // 投票期间按 J 切换准备
-        if (SceneNet.Instance.sceneVoteActive && Input.GetKeyDown(readyKey))
+        if (SceneNet.Instance.sceneVoteActive && Input.GetKeyDown(readyKey) && MModUI.Instance?.IsChatTyping() != true)
         {
             SceneNet.Instance.localReady = !SceneNet.Instance.localReady;
             if (IsServer) SceneNet.Instance.Server_OnSceneReadySet(null, SceneNet.Instance.localReady); // 主机自己也走同一套
@@ -360,16 +360,16 @@ public class ModBehaviourF : MonoBehaviour
             Spectator.Instance.RefreshCameraTarget(previousTarget);
 
             // 客户端观战：按 F8 直接退出观战并进入结算
-            if (!IsServer && !RescueSession.LocalExpired && Input.GetKeyDown(KeyCode.F8))
+            if (!IsServer && !RescueSession.LocalExpired && Input.GetKeyDown(KeyCode.F8) && MModUI.Instance?.IsChatTyping() != true)
             {
                 Spectator.Instance.EndSpectatorAndShowClosure(true);
                 return;
             }
 
             // 鼠标左/右键切换（加个轻微节流）
-            if (Time.unscaledTime >= _spectateNextSwitchTime)
+            if (!PauseGameplayInput.Blocked && Time.unscaledTime >= _spectateNextSwitchTime)
             {
-                if (Input.GetMouseButtonDown(0))
+                if (Input.GetMouseButtonDown(0) && !FocusClickGuard.ShouldBlock(0))
                 {
                     Spectator.Instance.SpectateNext();
                     _spectateNextSwitchTime = Time.unscaledTime + 0.15f;

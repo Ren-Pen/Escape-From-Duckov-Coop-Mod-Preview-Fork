@@ -87,6 +87,7 @@ internal static class LootInventoryPatch
 
     internal static void NotifySlotChanged(Inventory inv, int slot, Item item, bool isAdd)
     {
+        if (SharedHomeStorage.Sorting && SharedStorageBatch.Active(inv)) return;
       //  if (LevelManager.Instance == null || MultiSceneCore.Instance == null) return;
         if (inv == null) return;
         var serverLoading = NetService.Instance.IsServer && SceneNet.Instance.IsServerLoadInProgress();

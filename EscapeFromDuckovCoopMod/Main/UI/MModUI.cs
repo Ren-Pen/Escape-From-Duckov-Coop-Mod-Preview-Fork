@@ -31,7 +31,7 @@ using RenderMode = UnityEngine.RenderMode;
 
 namespace EscapeFromDuckovCoopMod;
 
-public class MModUI : MonoBehaviour
+public partial class MModUI : MonoBehaviour
 {
     public static MModUI Instance;
 
@@ -59,9 +59,7 @@ public class MModUI : MonoBehaviour
     private const int ChatHistoryLimit = 50;
     private const float ChatAutoHideDelay = 3f;
     private bool _chatVisible;
-    private bool _chatAutoHideArmed;
     private float _chatAutoHideDeadline;
-    private Coroutine _chatAutoHideRoutine;
     public KeyCode chatToggleKey = KeyCode.Return;
 
     private AISyncSettingsUI _aiSettingsUI;
@@ -93,6 +91,7 @@ public class MModUI : MonoBehaviour
     // Steam相关字段
     private readonly List<SteamLobbyManager.LobbyInfo> _steamLobbyInfos = new();
     private bool _steamListDirty = true;
+    private SteamLobbyFilter _steamLobbyFilter;
     private string _steamLobbySearchTerm = string.Empty;
     private string _lastAppliedSteamSearchTerm = string.Empty;
     private string _steamLobbyName = string.Empty;
@@ -103,6 +102,8 @@ public class MModUI : MonoBehaviour
 
     // 投票面板状态缓存
     private bool _lastVoteActive = false;
+    private uint _lastVoteGeneration;
+    private Button _voteCancelButton;
     private string _lastVoteSceneId = "";
     private bool _lastLocalReady = false;
     private readonly List<(string Id, TMP_Text Name, TMP_Text Label, Image Dot, bool Ready)> _voteRows = new();
@@ -250,17 +251,9 @@ public class MModUI : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(toggleUIKey)) _backups.Back();
         }
         else if (_shortcutGuide && Input.GetKeyDown(KeyCode.Escape)) _shortcutGuide.Skip();
-        else if (Input.GetKeyDown(toggleUIKey)) ToggleConnectionPanel();
+        else if (!IsChatTyping() && Input.GetKeyDown(toggleUIKey)) ToggleConnectionPanel();
 
-        // 切换聊天窗口（Enter）
-        var enterPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-        if (enterPressed && !_roomExit && !_backups && !_shortcutGuide && !(_modeSelection && _modeSelection.IsOpen))
-        {
-            if (IsChatTyping())
-                SubmitChatMessage();
-            else
-                ToggleChatPanel();
-        }
+        UpdateChatInput();
 
         if (!IsServer && connectedPeer != null && networkStarted)
             CheckServerInGame();
@@ -337,6 +330,7 @@ public class MModUI : MonoBehaviour
         var mainPanel = panel == _components.MainPanel;
         var alpha = group.alpha;
         var duration = (show ? .18f : .13f) * Mathf.Abs((show ? 1f : 0f) - alpha);
+        if (show && _chatEditing && panel == _components.ChatPanel) duration = 0f;
         var elapsed = 0f;
         while (true)
         {
@@ -448,12 +442,6 @@ public class MModUI : MonoBehaviour
         var chatVisible = _chatVisible;
         var draft = _components.ChatInput?.text;
 
-        if (_chatAutoHideRoutine != null)
-        {
-            StopCoroutine(_chatAutoHideRoutine);
-            _chatAutoHideRoutine = null;
-        }
-
         Destroy(_canvas.gameObject);
         _components = new MModUIComponents();
         _layoutBuilder = new MModUILayoutBuilder(this, _components);
@@ -477,8 +465,7 @@ public class MModUI : MonoBehaviour
             _components.ChatPanel.SetActive(chatVisible);
         if (!string.IsNullOrEmpty(draft))
             _components.ChatInput.SetTextWithoutNotify(draft);
-        if (chatVisible && _chatAutoHideArmed)
-            _chatAutoHideRoutine = StartCoroutine(ChatAutoHideRoutine());
+        if (_chatEditing) FocusChatInput();
 
         foreach (var message in _chatHistory)
             AppendChatEntry(message.sender, message.content);
@@ -511,7 +498,8 @@ public class MModUI : MonoBehaviour
                 var b = lobbies[i];
                 if (a.LobbyId != b.LobbyId || a.LobbyName != b.LobbyName || a.HostName != b.HostName ||
                     a.MemberCount != b.MemberCount || a.MaxMembers != b.MaxMembers ||
-                    a.RequiresPassword != b.RequiresPassword || a.SharedMode != b.SharedMode) break;
+                    a.RequiresPassword != b.RequiresPassword || a.SharedMode != b.SharedMode ||
+                    a.Visibility != b.Visibility || a.FriendNames != b.FriendNames) break;
             }
             if (i == lobbies.Count) return;
         }
@@ -623,6 +611,7 @@ public class MModUI : MonoBehaviour
     {
         showUI = true;
         _room?.Refresh(true);
+        RefreshSteamBrowser();
         if (_components?.MainPanel) StartCoroutine(AnimatePanel(_components.MainPanel, true));
         if (!_shortcutGuide && SharedHomeEntry.MainMenuSceneActive)
             _shortcutGuide = PanelShortcutGuide.Begin(this, _canvas.transform,
@@ -633,6 +622,7 @@ public class MModUI : MonoBehaviour
     {
         showUI = !showUI;
         if (showUI) _room?.Refresh(true);
+        if (showUI) RefreshSteamBrowser();
         if (_components?.MainPanel) StartCoroutine(AnimatePanel(_components.MainPanel, showUI));
         if (_shortcutGuide) _shortcutGuide.OnToggle(showUI);
     }
@@ -1089,10 +1079,14 @@ public class MModUI : MonoBehaviour
         inputLayoutElement.preferredHeight = 24f;
         inputField.lineType = TMP_InputField.LineType.SingleLine;
         inputField.pointSize = 13;
-        inputField.onSubmit.AddListener(_ => SubmitChatMessage());
+        inputField.onFocusSelectAll = false;
+        inputField.restoreOriginalTextOnEscape = false;
         if (inputField.TryGetComponent<Image>(out var chatInputBg))
             chatInputBg.color = new Color(chatInputBg.color.r, chatInputBg.color.g, chatInputBg.color.b, 1f);
         _components.ChatInput = inputField;
+        _chatInputRow = inputRow;
+        _chatGroup = _components.ChatPanel.GetComponent<CanvasGroup>() ?? _components.ChatPanel.AddComponent<CanvasGroup>();
+        SetChatInteraction(false);
 
         // 微调聊天面板背景，让内容层看起来更自然
         if (_components.ChatPanel.TryGetComponent<TranslucentImage>(out var translucent))
@@ -1646,8 +1640,10 @@ public class MModUI : MonoBehaviour
 
         var participants = vote.sceneParticipantIds;
         var language = CoopLocalization.GetCurrentLanguage();
-        var rebuild = !_lastVoteActive || _lastVoteSceneId != vote.sceneTargetId ||
-            _voteLanguage != language || _voteRows.Count != participants.Count;
+        var canCancel = vote.CanCancelVote;
+        var rebuild = !_lastVoteActive || _lastVoteGeneration != vote.VoteGeneration ||
+            _lastVoteSceneId != vote.sceneTargetId || _voteLanguage != language ||
+            _voteRows.Count != participants.Count || (_voteCancelButton == null && canCancel);
         if (!rebuild)
             for (var i = 0; i < participants.Count; i++)
                 if (_voteRows[i].Id != participants[i]) { rebuild = true; break; }
@@ -1656,12 +1652,16 @@ public class MModUI : MonoBehaviour
             _voteRows.Clear();
             RebuildVotePanelContent();
             _lastVoteActive = true;
+            _lastVoteGeneration = vote.VoteGeneration;
             _lastVoteSceneId = vote.sceneTargetId;
             _lastLocalReady = vote.localReady;
             _voteLanguage = language;
             _nextVoteNames = Time.unscaledTime + 1f;
             return;
         }
+
+        if (_voteCancelButton != null)
+            _voteCancelButton.interactable = canCancel;
 
         if (_lastLocalReady != vote.localReady)
         {
@@ -1804,12 +1804,14 @@ public class MModUI : MonoBehaviour
         _voteHint = hint;
         _voteCount = countText;
 
-        // 取消投票按钮（只有房主才能看到）
-        if (IsServer)
+        // 仅允许本轮参与者请求取消，主机确认后关闭面板。
+        _voteCancelButton = null;
+        if (SceneNet.Instance.CanCancelVote)
         {
-            var cancelButton = CreateModernButton("CancelVote", middleRow.transform,
+            var generation = SceneNet.Instance.VoteGeneration;
+            _voteCancelButton = CreateModernButton("CancelVote", middleRow.transform,
                 CoopLocalization.Get("ui.vote.cancel", "取消投票"),
-                OnCancelVote, 92, ModernColors.Error, 54, 11);
+                () => OnCancelVote(generation), 92, ModernColors.Error, 54, 11);
         }
 
         // 玩家列表标题
@@ -1917,10 +1919,18 @@ public class MModUI : MonoBehaviour
         return image;
     }
 
+    // Gameplay input can arrive before the UI event system updates its hover state.
+    internal static bool PointerOverVoteCancel()
+    {
+        var button = Instance ? Instance._voteCancelButton : null;
+        return button && button.isActiveAndEnabled && SceneNet.Instance && SceneNet.Instance.sceneVoteActive &&
+               RectTransformUtility.RectangleContainsScreenPoint((RectTransform)button.transform, Input.mousePosition);
+    }
+
     /// <summary>
     /// 取消投票按钮回调
     /// </summary>
-    private void OnCancelVote()
+    private void OnCancelVote(uint generation)
     {
         if (SceneNet.Instance == null)
         {
@@ -1928,17 +1938,10 @@ public class MModUI : MonoBehaviour
             return;
         }
 
-        // 只有房主才能取消投票
-        if (!IsServer)
-        {
-            SetStatusText("[!] " + CoopLocalization.Get("ui.vote.onlyHostCanCancel"), ModernColors.Error);
-            return;
-        }
-
-        // 调用取消投票方法
+        if (generation != SceneNet.Instance.VoteGeneration || !SceneNet.Instance.CanCancelVote) return;
         SceneNet.Instance.CancelVote();
-        SetStatusText("[OK] " + CoopLocalization.Get("ui.vote.cancelled"), ModernColors.Success);
-        Debug.Log("[MModUI] 房主取消了投票");
+        if (!SceneNet.Instance.sceneVoteActive)
+            SetStatusText("[OK] " + CoopLocalization.Get("ui.vote.cancelled"), ModernColors.Success);
     }
 
     private void UpdateSpectatorPanel()
@@ -1960,22 +1963,6 @@ public class MModUI : MonoBehaviour
     #endregion
 
     #region Chat
-
-    private void ToggleChatPanel()
-    {
-        _chatVisible = !_chatVisible;
-        _chatAutoHideArmed = false;
-        if (_components?.ChatPanel == null)
-            return;
-
-        StartCoroutine(AnimatePanel(_components.ChatPanel, _chatVisible));
-
-        if (_chatVisible && _components.ChatInput != null)
-        {
-            EventSystem.current?.SetSelectedGameObject(_components.ChatInput.gameObject);
-            _components.ChatInput.ActivateInputField();
-        }
-    }
 
     internal void OnChatMessageReceived(string senderName, string content)
     {
@@ -2035,80 +2022,10 @@ public class MModUI : MonoBehaviour
             _components.ChatScroll.verticalNormalizedPosition = 0f;
     }
 
-    internal bool IsChatTyping()
-    {
-        var input = _components?.ChatInput;
-        if (input == null) return false;
-        if (!input.isActiveAndEnabled) return false;
-        if (!input.gameObject.activeInHierarchy) return false;
-
-        try
-        {
-            return input.isFocused;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private void ShowChatTemporarily()
-    {
-        if (_components?.ChatPanel == null)
-            return;
-
-        if (!_chatVisible)
-        {
-            _chatVisible = true;
-            StartCoroutine(AnimatePanel(_components.ChatPanel, true));
-        }
-
-        _chatAutoHideArmed = true;
-        _chatAutoHideDeadline = Time.time + ChatAutoHideDelay;
-        if (_chatAutoHideRoutine == null)
-            _chatAutoHideRoutine = StartCoroutine(ChatAutoHideRoutine());
-    }
-
-    private IEnumerator ChatAutoHideRoutine()
-    {
-        while (true)
-        {
-            yield return null;
-
-            if (!_chatAutoHideArmed || !_chatVisible)
-            {
-                _chatAutoHideRoutine = null;
-                yield break;
-            }
-
-            var input = _components?.ChatInput;
-            var isTyping = input != null && (input.isFocused || !string.IsNullOrEmpty(input.text));
-
-            if (Time.time < _chatAutoHideDeadline)
-                continue;
-
-            if (isTyping)
-            {
-                _chatAutoHideDeadline = Time.time + ChatAutoHideDelay;
-                continue;
-            }
-
-            _chatAutoHideArmed = false;
-            _chatVisible = false;
-            StartCoroutine(AnimatePanel(_components.ChatPanel, false));
-            _chatAutoHideRoutine = null;
-            yield break;
-        }
-    }
-
-    private void SubmitChatMessage()
+    private void SubmitChatMessage(string content)
     {
         var service = Service;
-        if (service == null || _components?.ChatInput == null)
-            return;
-
-        var content = _components.ChatInput.text?.Trim();
-        if (string.IsNullOrEmpty(content))
+        if (service == null || !networkStarted || string.IsNullOrEmpty(content))
             return;
 
         var senderName = service.ResolveLocalPlayerName();
@@ -2131,9 +2048,6 @@ public class MModUI : MonoBehaviour
                 Content = content
             });
         }
-
-        _components.ChatInput.text = string.Empty;
-        _components.ChatInput.ActivateInputField();
 
         ShowChatTemporarily();
     }
@@ -3169,8 +3083,8 @@ public class MModUI : MonoBehaviour
         // Steam房间列表标题栏
         var steamHeader = CreateModernCard(parent, "SteamHeader");
         var steamHeaderLayout = steamHeader.GetComponent<LayoutElement>();
-        steamHeaderLayout.preferredHeight = 62;
-        steamHeaderLayout.minHeight = 62;
+        steamHeaderLayout.preferredHeight = 104;
+        steamHeaderLayout.minHeight = 104;
         steamHeaderLayout.flexibleHeight = 0;
 
         var steamHeaderGroup = CreateHorizontalGroup(steamHeader.transform, "HeaderGroup");
@@ -3202,8 +3116,29 @@ public class MModUI : MonoBehaviour
             if (LobbyManager != null) LobbyManager.RequestLobbyList();
         }, 108, GlassTheme.ButtonBg, 38, 15);
 
+        var filters = CreateHorizontalGroup(steamHeader.transform, "LobbyFilters");
+        filters.GetComponent<HorizontalLayoutGroup>().spacing = 6;
+        var buttons = new Dictionary<SteamLobbyFilter, Button>();
+        void AddFilter(SteamLobbyFilter filter, string key)
+        {
+            var selected = _steamLobbyFilter == filter;
+            buttons[filter] = CreateModernButton(filter.ToString(), filters.transform, CoopLocalization.Get(key), () =>
+            {
+                if (_steamLobbyFilter == filter) return;
+                _steamLobbyFilter = filter;
+                foreach (var pair in buttons)
+                    ApplyButtonColors(pair.Value, pair.Key == filter ? ModernColors.Primary : GlassTheme.ButtonBg);
+                _steamListDirty = true;
+                UpdateSteamLobbyList();
+            }, -1, selected ? ModernColors.Primary : GlassTheme.ButtonBg, 34, 14);
+        }
+        AddFilter(SteamLobbyFilter.All, "ui.steam.filter.all");
+        AddFilter(SteamLobbyFilter.FriendsPlaying, "ui.steam.filter.friendsPlaying");
+        AddFilter(SteamLobbyFilter.FriendsOnly, "ui.steam.visibility.friends");
+        AddFilter(SteamLobbyFilter.Public, "ui.steam.visibility.public");
+
         // Steam房间列表滚动视图
-        var lobbyScroll = CreateModernScrollView("SteamLobbyScroll", parent, 400);
+        var lobbyScroll = CreateModernScrollView("SteamLobbyScroll", parent, 358);
         var scrollLayout = lobbyScroll.GetComponent<LayoutElement>();
         scrollLayout.flexibleHeight = 1;
         components.SteamLobbyListContent = lobbyScroll.transform.Find("Viewport/Content");
@@ -3491,6 +3426,7 @@ public class MModUI : MonoBehaviour
         var returning = SharedHome.Guest;
         Service.LeaveRoom();
         if (switchTo.HasValue) ApplyTransportMode(switchTo.Value);
+        else RefreshSteamBrowser();
         Service.status = message;
         UpdateModeDisplay();
         UpdateConnectionStatus();
@@ -3501,8 +3437,12 @@ public class MModUI : MonoBehaviour
     {
         Service.SetTransportMode(newMode);
         UpdateTransportModePanels();
+        RefreshSteamBrowser();
+    }
 
-        if (newMode == NetworkTransportMode.SteamP2P && LobbyManager != null)
+    private void RefreshSteamBrowser()
+    {
+        if (TransportMode == NetworkTransportMode.SteamP2P && !RoomPanel.InSession && LobbyManager != null)
         {
             // 清空缓存，强制刷新UI
             _steamListDirty = true;
@@ -3541,15 +3481,14 @@ public class MModUI : MonoBehaviour
         var any = false;
         foreach (var lobby in _steamLobbyInfos)
         {
-            if (searchTerm.Length != 0 &&
-                (lobby.LobbyName ?? "").IndexOf(searchTerm, StringComparison.OrdinalIgnoreCase) < 0 &&
-                (lobby.HostName ?? "").IndexOf(searchTerm, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            if (!lobby.Matches(_steamLobbyFilter, searchTerm)) continue;
             CreateSteamLobbyEntry(lobby);
             any = true;
         }
         if (!any)
         {
-            var emptyKey = searchTerm.Length == 0 ? "ui.steam.lobbiesEmpty" : "ui.steam.lobbiesEmptyFiltered";
+            var emptyKey = searchTerm.Length == 0 && _steamLobbyFilter == SteamLobbyFilter.All
+                ? "ui.steam.lobbiesEmpty" : "ui.steam.lobbiesEmptyFiltered";
             CreateText("EmptyHint", _components.SteamLobbyListContent, CoopLocalization.Get(emptyKey), 14, ModernColors.TextTertiary, TextAlignmentOptions.Center);
         }
     }
@@ -3588,6 +3527,13 @@ public class MModUI : MonoBehaviour
         lobbyNameText.richText = false;
         lobbyNameText.GetComponent<LayoutElement>().preferredWidth = 0;
         lobbyNameText.raycastTarget = false;  // 禁用文本射线检测
+        if (lobby.Visibility.HasValue)
+        {
+            var friendsOnly = lobby.Visibility == SteamLobbyVisibility.FriendsOnly;
+            var visibility = CoopLocalization.Get(friendsOnly ? "ui.steam.visibility.friends" : "ui.steam.visibility.public");
+            CreateBadge(nameRow.transform, visibility, friendsOnly ? ModernColors.Success : ModernColors.TextSecondary)
+                .GetComponent<LayoutElement>().preferredWidth = 96;
+        }
         CoopLobbyModeBadge.Create(nameRow.transform, lobby.SharedMode);
 
         if (lobby.RequiresPassword)
@@ -3598,7 +3544,17 @@ public class MModUI : MonoBehaviour
 
         // 房间信息
         var infoRow = CreateHorizontalGroup(entry.transform, "InfoRow");
+        if (lobby.HasFriend)
+            CreateBadge(infoRow.transform, CoopLocalization.Get("ui.steam.filter.friendsPlaying"), ModernColors.Success)
+                .GetComponent<LayoutElement>().preferredWidth = 112;
+        var host = CreateText("LobbyHost", infoRow.transform, lobby.HostName, 13, ModernColors.TextSecondary);
+        host.richText = false;
+        host.raycastTarget = false;
+        host.enableWordWrapping = false;
+        host.overflowMode = TextOverflowModes.Ellipsis;
+        host.GetComponent<LayoutElement>().preferredWidth = 0;
         var playerCountText = CreateText("PlayerCount", infoRow.transform, CoopLocalization.Get("ui.steam.playerCount", lobby.MemberCount, lobby.MaxMembers), 13, ModernColors.TextSecondary);
+        playerCountText.GetComponent<LayoutElement>().flexibleWidth = 0;
         playerCountText.raycastTarget = false;  // 禁用文本射线检测
 
         // 加入按钮
@@ -3607,6 +3563,7 @@ public class MModUI : MonoBehaviour
             Debug.Log($"[MModUI] 加入按钮被点击！房间: {lobby.LobbyName}");
             AttemptSteamLobbyJoin(lobby);
         }, 108, ModernColors.Primary, 40, 15);
+        joinButton.interactable = lobby.MemberCount < lobby.MaxMembers;
 
         // 确保按钮的 targetGraphic 正确设置
         var joinButtonImage = joinButton.GetComponent<Image>();

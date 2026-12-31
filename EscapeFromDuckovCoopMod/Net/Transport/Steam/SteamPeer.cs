@@ -17,6 +17,14 @@ internal sealed class SteamPeer : CoopPeer
     public int Latency;
     public int SendFailures;
     internal readonly SteamReliableSendQueue PendingReliable = new();
+    internal SteamNetworkMetrics Metrics;
+    internal readonly SteamMetricsWindow Samples = new();
+    internal readonly SteamTrafficWindow Traffic = new();
+    internal readonly SteamHitTimings Hits = new();
+    internal readonly SteamDeliveryHistory Arrivals = new();
+    internal double ReceiveAgeMs = -1, OvertakeMs = -1;
+    internal double SampleQueueMs() => _transport.SampleQueueMs(this);
+    internal double ReportStartedAt;
     public override int Id { get; }
     public override ulong SteamId { get; }
     public override EndPoint EndPoint => _endpoint;

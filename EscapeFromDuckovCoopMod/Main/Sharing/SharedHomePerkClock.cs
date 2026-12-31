@@ -18,13 +18,21 @@ internal static class SharedHomePerkClock
         _ready = true;
     }
 
+    internal static bool TryServerTime(out DateTime now)
+    {
+        now = default;
+        if (!_ready || !SharedHome.Guest) return false;
+        now = _serverTime.AddSeconds(Time.realtimeSinceStartupAsDouble - _receivedAt);
+        return true;
+    }
+
     internal static bool TryRemaining(Perk perk, out TimeSpan remaining)
     {
         remaining = default;
-        if (!_ready || !SharedHome.Guest || perk.Unlocked || !perk.Unlocking) return false;
-        var elapsed = _serverTime.AddSeconds(Time.realtimeSinceStartupAsDouble - _receivedAt) - DateTime.FromBinary(BeginTime(perk));
+        if (!TryServerTime(out var now) || perk.Unlocked || !perk.Unlocking) return false;
+        var elapsed = now - DateTime.FromBinary(BeginTime(perk));
         if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
-        remaining = perk.Requirement.RequireTime - elapsed;
+        remaining = UpgradeCompatibility.RequiredTime(perk.Requirement) - elapsed;
         if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
         return true;
     }

@@ -14,11 +14,40 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU Affero General Public License for more details.
 
+using Duckov.Modding;
+
 namespace EscapeFromDuckovCoopMod;
 
 public class ModBehaviour : Duckov.Modding.ModBehaviour
 {
     public Harmony Harmony;
+    private float _nextCompatibilityCheck;
+
+    private void Update()
+    {
+        // Workshop assemblies can finish loading after the co-op mod.
+        if (Time.unscaledTime >= _nextCompatibilityCheck)
+        {
+            _nextCompatibilityCheck = Time.unscaledTime + 5f;
+            if (ModManager.IsModActive(new ModInfo { name = "CSLikeKillFeed" }, out var feed) &&
+                feed && feed.isActiveAndEnabled)
+                KillFeedCompatibility.TryInstall();
+            if (ModManager.IsModActive(new ModInfo { name = "BossLiveMapMod" }, out var map) &&
+                map && map.isActiveAndEnabled)
+                PlayerMapCompatibility.TryInstall(map.GetType().Assembly);
+        }
+        EnemyMapSync.Tick();
+    }
+
+    private void LateUpdate() => SleepSync.LateUpdate();
+
+    private void OnDisable()
+    {
+        SleepSync.Reset();
+        KillFeedCompatibility.Uninstall();
+        PlayerMapCompatibility.Uninstall();
+        EnemyMapSync.Reset();
+    }
 
     public void OnEnable()
     {

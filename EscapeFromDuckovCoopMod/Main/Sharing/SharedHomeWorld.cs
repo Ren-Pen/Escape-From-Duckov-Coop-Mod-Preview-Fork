@@ -44,7 +44,11 @@ internal static class SharedHomeWorld
     {
         Shops.RemoveWhere(s => !s);
         foreach (var shop in Shops)
-            if (changed == null || changed.Contains("StockShop_" + shop.MerchantID)) SharedHomeSave.Load(shop);
+            if (changed == null || changed.Contains("StockShop_" + shop.MerchantID))
+            {
+                SharedHomeSave.Load(shop);
+                if (SharedHome.Guest) SharedHomeShopRefresh.RefreshView(shop);
+            }
         if (changed != null)
             foreach (var key in changed.Where(k => k.StartsWith("MultiSceneCore_Visited_")))
                 (AccessTools.Field(typeof(MultiSceneCore), "OnSetSceneVisited").GetValue(null) as Action<string>)?

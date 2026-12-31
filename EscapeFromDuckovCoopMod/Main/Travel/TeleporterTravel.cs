@@ -17,6 +17,8 @@ internal static class TeleporterTravel
     private static MapSelectionEntry _entry;
     private static MapSelectionEntry Entry => _entry != null ? _entry : (_entry = TeleporterCost.Resolve(_sceneId, _beaconIndex));
     public static bool IsActive => !string.IsNullOrEmpty(_token);
+    public static bool CanCancelVote => IsActive && !_cancelRequested &&
+        (_localStage == TravelStage.Voting || _localStage == TravelStage.Checking);
     private static NetService Service => NetService.Instance;
 
     public static void Request(MapSelectionEntry entry)
@@ -85,7 +87,7 @@ internal static class TeleporterTravel
         if (!IsActive || message.Token != _token) return;
         if (context.IsServer)
         {
-            if (context.Sender == null) return;
+            if (context.Sender?.ConnectionState != ConnectionState.Connected) return;
             HandleReply(Service.GetPlayerId(context.Sender), message);
         }
         else if (context.Sender == Service.connectedPeer) HandleCommand(message);
@@ -107,6 +109,8 @@ internal static class TeleporterTravel
 
     private static void HandleCommand(TeleporterFlowRpc message)
     {
+        // A check or departure command may cross the guest's cancellation in flight.
+        if (_cancelRequested && message.Kind != TeleporterFlowKind.Aborted) return;
         try
         {
             switch (message.Kind)
@@ -182,7 +186,7 @@ internal static class TeleporterTravel
 
     public static void ConfirmLocal()
     {
-        if (!IsActive || _localStage != TravelStage.Departure || _confirmed) return;
+        if (!IsActive || _cancelRequested || _localStage != TravelStage.Departure || _confirmed) return;
         var enough = TeleporterCost.Check(Entry, out var reason);
         _confirmed = enough;
         Reply(TeleporterFlowKind.Confirmed, enough, reason);

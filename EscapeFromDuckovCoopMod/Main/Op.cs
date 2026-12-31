@@ -42,7 +42,7 @@ public enum Op : byte
     SCENE_VOTE_START = 19, // 主机 -> 全体：开始投票（下发目标 SceneID、Curtain GUID 等）
     SCENE_READY_SET = 20, // 客户端 -> 主机：我切换准备；主机 -> 全体：某人准备状态改变
     SCENE_BEGIN_LOAD = 21, // 主机 -> 全体：统一开始加载
-    SCENE_CANCEL = 22, // 主机 -> 全体：取消投票
+    SCENE_CANCEL = 22, // 客机向主机请求取消本轮投票，主机向全体确认取消
     SCENE_READY = 23,
     REMOTE_CREATE = 24,
     REMOTE_DESPAWN = 25,
@@ -58,6 +58,8 @@ public enum Op : byte
 
     AI_SNAPSHOT_REQUEST = 211,
     AI_SNAPSHOT_CHUNK = 212,
+    AI_MAP_REQUEST = 162,
+    AI_MAP_PAGE = 163,
     AI_ACTIVATION_REQUEST = 213,
     AI_SPAWN = 214,
     AI_DESPAWN = 215,
@@ -128,6 +130,8 @@ public enum Op : byte
     INTERACTABLE_FINISH_REQUEST = 237,
     AI_SPAWNER_TRIGGER_REQUEST = 238,
     ENV_CLOCK_STATE = 230, // 主机 -> 客户端：广播时间推进
+    ENV_SLEEP_REQUEST = 164,
+    ENV_SLEEP_RESULT = 165,
     ENV_WEATHER_STATE = 231, // 主机 -> 客户端：广播天气设定
     ENV_LOOT_CHUNK = 232, // 主机 -> 客户端：下发一段战利品显隐快照
     ENV_DOOR_CHUNK = 233, // 主机 -> 客户端：下发一段门状态快照

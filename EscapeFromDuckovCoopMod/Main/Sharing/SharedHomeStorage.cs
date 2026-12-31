@@ -26,6 +26,7 @@ internal static class SharedHomeStorage
     private const string EscrowKey = "SharedHome/StorageEscrow";
     private static bool _recovered;
     internal static bool Sorting { get; private set; }
+    internal static bool HasPendingTransfers => Pending.Count != 0;
     internal static bool IsShared(Inventory inventory) => SharedHome.Active && (!SharedHome.Guest || SharedHomeSave.OverlayActive) &&
         inventory && ReferenceEquals(inventory, PlayerStorage.Inventory);
     internal static bool CanTransfer => !PlayerStorage.Loading && !(PlayerStorage.Inventory && PlayerStorage.Inventory.Loading) &&
@@ -35,7 +36,9 @@ internal static class SharedHomeStorage
     {
         Sorting = false;
         if (!IsShared(PlayerStorage.Inventory) || !NetService.Instance.IsServer) return;
+        var timer = System.Diagnostics.Stopwatch.StartNew();
         COOPManager.LootNet.Server_BroadcastSharedStorage(PlayerStorage.Inventory);
+        CoopSessionLog.Write("StorageBatch", $"action=broadcast capacity={PlayerStorage.Inventory.Capacity} ms={timer.Elapsed.TotalMilliseconds:F1}");
         SharedHome.MarkDirty();
     }
     internal static void Ensure()

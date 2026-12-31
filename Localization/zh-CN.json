@@ -9,6 +9,38 @@
       "value": "联机Mod控制面板"
     },
     {
+      "key": "ui.sleep.retry",
+      "value": "未能同步睡眠时间，请确认双方都在基地，稍后再试。"
+    },
+    {
+      "key": "ui.squad.ally",
+      "value": "队友"
+    },
+    {
+      "key": "ui.squad.down",
+      "value": "倒地 {0}秒"
+    },
+    {
+      "key": "ui.squad.revivable",
+      "value": "可复苏"
+    },
+    {
+      "key": "ui.squad.dead",
+      "value": "阵亡"
+    },
+    {
+      "key": "ui.squad.loading",
+      "value": "载入中"
+    },
+    {
+      "key": "ui.squad.away",
+      "value": "其他区域"
+    },
+    {
+      "key": "ui.squad.sync",
+      "value": "同步中"
+    },
+    {
       "key": "ui.window.playerStatus",
       "value": "玩家状态"
     },
@@ -650,7 +682,15 @@
     },
     {
       "key": "ui.steam.searchPlaceholder",
-      "value": "搜索房间名或房主"
+      "value": "搜索房间、房主或好友"
+    },
+    {
+      "key": "ui.steam.filter.all",
+      "value": "全部"
+    },
+    {
+      "key": "ui.steam.filter.friendsPlaying",
+      "value": "好友在玩"
     },
     {
       "key": "ui.steam.joinButton",

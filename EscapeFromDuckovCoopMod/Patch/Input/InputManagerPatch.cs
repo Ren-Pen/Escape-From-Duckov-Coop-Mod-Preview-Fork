@@ -28,3 +28,11 @@ internal static class Patch_InputManager_Update_ChatBlock
         return ui == null || !ui.IsChatTyping();
     }
 }
+
+// UIInputManager receives Escape before MonoBehaviour.Update. Keep it from
+// toggling the pause menu while the same press cancels text or IME composition.
+[HarmonyPatch(typeof(UIInputManager), "OnInputActionCancel")]
+internal static class ChatCancelInput
+{
+    private static bool Prefix() => !MModUI.Instance || !MModUI.Instance.IsChatTyping();
+}

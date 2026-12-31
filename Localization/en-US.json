@@ -9,6 +9,38 @@
       "value": "Co-op Mod Control Panel"
     },
     {
+      "key": "ui.sleep.retry",
+      "value": "Could not sync sleep. Make sure both players are at the base and try again."
+    },
+    {
+      "key": "ui.squad.ally",
+      "value": "Teammate"
+    },
+    {
+      "key": "ui.squad.down",
+      "value": "Down {0}s"
+    },
+    {
+      "key": "ui.squad.revivable",
+      "value": "Revivable"
+    },
+    {
+      "key": "ui.squad.dead",
+      "value": "Dead"
+    },
+    {
+      "key": "ui.squad.loading",
+      "value": "Loading"
+    },
+    {
+      "key": "ui.squad.away",
+      "value": "Elsewhere"
+    },
+    {
+      "key": "ui.squad.sync",
+      "value": "Syncing"
+    },
+    {
       "key": "ui.window.playerStatus",
       "value": "Player Status"
     },
@@ -650,7 +682,15 @@
     },
     {
       "key": "ui.steam.searchPlaceholder",
-      "value": "Search by lobby or host name"
+      "value": "Lobby, host or friend"
+    },
+    {
+      "key": "ui.steam.filter.all",
+      "value": "All"
+    },
+    {
+      "key": "ui.steam.filter.friendsPlaying",
+      "value": "Friends playing"
     },
     {
       "key": "ui.steam.joinButton",

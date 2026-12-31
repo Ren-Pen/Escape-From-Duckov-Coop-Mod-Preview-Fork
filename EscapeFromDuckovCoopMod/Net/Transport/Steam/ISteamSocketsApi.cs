@@ -13,7 +13,7 @@ internal interface ISteamSocketsApi : IDisposable
     bool WasRoomClosed(uint connection);
     void Close(uint connection, string reason);
     EResult Send(uint connection, byte[] data, int length, int flags);
-    bool Receive(Action<uint, byte[], int> dispatch);
+    bool Receive(Action<uint, byte[], int, SteamArrival> dispatch);
     bool GetStatus(uint connection, out SteamNetConnectionRealTimeStatus_t status);
 }
 

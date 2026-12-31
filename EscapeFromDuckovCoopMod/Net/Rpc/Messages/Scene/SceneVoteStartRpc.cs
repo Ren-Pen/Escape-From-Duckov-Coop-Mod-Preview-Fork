@@ -19,6 +19,8 @@ public struct SceneVoteStartRpc : IRpcMessage
     public string[] ParticipantIds;
     public string TeleporterToken;
     public int BeaconIndex;
+    // Optional v2 extension. Zero means a legacy host without guest scene cancellation.
+    public uint VoteId;
 
     public void Serialize(NetDataWriter writer)
     {
@@ -42,6 +44,7 @@ public struct SceneVoteStartRpc : IRpcMessage
             writer.Put(ParticipantIds[i] ?? string.Empty);
         writer.Put(TeleporterToken ?? string.Empty);
         writer.Put(BeaconIndex);
+        if (VoteId != 0) writer.Put(VoteId);
     }
 
     public void Deserialize(NetPacketReader reader)
@@ -69,5 +72,6 @@ public struct SceneVoteStartRpc : IRpcMessage
             ParticipantIds[i] = reader.GetString() ?? string.Empty;
         TeleporterToken = reader.AvailableBytes > 0 ? reader.GetString() : string.Empty;
         BeaconIndex = reader.AvailableBytes >= 4 ? reader.GetInt() : -1;
+        VoteId = reader.AvailableBytes >= sizeof(uint) ? reader.GetUInt() : 0;
     }
 }

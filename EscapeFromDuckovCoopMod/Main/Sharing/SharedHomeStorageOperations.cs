@@ -44,16 +44,21 @@ internal static class SharedHomeStorageOperations
         return Convert.ToBase64String(hash.ComputeHash(writer.CopyData()));
     }
 
-    private static ItemSnapshot WithoutInspection(ItemSnapshot snapshot)
+    internal static ItemSnapshot WithoutRootInspection(ItemSnapshot snapshot)
     {
         // Search progress is local to each player and must not invalidate an otherwise identical item.
-        if (snapshot.CustomDataKeys != null)
+        if (snapshot.CustomDataKeys != null && Array.IndexOf(snapshot.CustomDataKeys, "core.var.Inspected") >= 0)
         {
             var indices = Enumerable.Range(0, snapshot.CustomDataKeys.Length)
                 .Where(i => snapshot.CustomDataKeys[i] != "core.var.Inspected").ToArray();
             snapshot.CustomDataValues = indices.Select(i => snapshot.CustomDataValues[i]).ToArray();
             snapshot.CustomDataKeys = indices.Select(i => snapshot.CustomDataKeys[i]).ToArray();
         }
+        return snapshot;
+    }
+    private static ItemSnapshot WithoutInspection(ItemSnapshot snapshot)
+    {
+        snapshot = WithoutRootInspection(snapshot);
         if (snapshot.Inventory != null)
             for (var i = 0; i < snapshot.Inventory.Length; i++)
                 snapshot.Inventory[i].Item = WithoutInspection(snapshot.Inventory[i].Item);

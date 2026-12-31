@@ -83,7 +83,17 @@ internal static class ConnectionRecovery
                         service.StopNetwork();
                         if (_steamHost != 0)
                         {
-                            if (_lobby != 0) SteamLobbyManager.Instance.JoinLobby(new CSteamID(_lobby));
+                            if (_lobby != 0)
+                            {
+                                var lobby = _lobby;
+                                var attempt = Attempt;
+                                SteamLobbyManager.Instance.JoinLobby(new CSteamID(lobby), () =>
+                                {
+                                    if (!Current() || Attempt != attempt || _lobby != lobby) return;
+                                    Cancel();
+                                    CoopSessionLog.Write("Connection", $"[Reconnect] Stopped attempt={attempt} reason=LobbyDoesntExist");
+                                });
+                            }
                             else service.ConnectToSteamHost(new CSteamID(_steamHost));
                         }
                         else service.ConnectToHost(_ip, _port);
