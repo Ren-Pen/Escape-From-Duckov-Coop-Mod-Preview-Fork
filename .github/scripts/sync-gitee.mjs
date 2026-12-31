@@ -137,7 +137,11 @@ async function main() {
       }
     }
     console.log('Gitee ZIP verified:', asset.digest);
-    if (!dryRun && Object.keys(metadata).some(key => mirror[key] !== metadata[key])) {
+    // Gitee's web editor uses CRLF. Don't rewrite a release for line endings alone.
+    const normalize = body => (body || '').replace(/\r\n/g, '\n').trimEnd();
+    const changed = mirror.name !== metadata.name || mirror.prerelease !== metadata.prerelease ||
+      normalize(mirror.body) !== normalize(metadata.body);
+    if (!dryRun && changed) {
       await gitee('/' + mirror.id, 'PATCH', metadata);
     }
   }
