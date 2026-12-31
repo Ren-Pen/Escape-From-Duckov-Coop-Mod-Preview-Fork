@@ -1392,7 +1392,12 @@ public sealed partial class AISyncService
                 try { entry.HeadArmor = health.HeadArmor; }
                 catch { entry.HeadArmor = entry.HeadArmor; }
             }
-            if (cmc.characterPreset != null)
+            // The game disables the follower's bar after applying its preset.
+            if (PlayerPet.IsLocal(cmc))
+            {
+                entry.ShowHealthBar = false;
+            }
+            else if (cmc.characterPreset != null)
             {
                 entry.ShowHealthBar = cmc.characterPreset.showHealthBar;
             }
@@ -2766,12 +2771,6 @@ public sealed partial class AISyncService
             if (!Client_CanCompleteReplicaSpawn(entry, generation)) return;
             TryAttachHideIfFoundEnemyReplica(entry, instance, cmc);
 
-            var modelRoot = cmc.characterModel;
-            if (modelRoot != null && modelRoot.name.Contains("0_CharacterModel_Custom_Enemy_Invisable"))
-            {
-                entry.ShowHealthBar = false;
-            }
-            
             ApplyCustomFace(cmc.characterModel, entry.CustomFaceJson);
             await ApplyEquipmentAsync(cmc.characterModel, new Dictionary<string, int>(entry.Equipment),
                 new Dictionary<string, int>(entry.Weapons), new Dictionary<string, ItemSnapshot>(entry.WeaponSnapshots),
@@ -2786,11 +2785,16 @@ public sealed partial class AISyncService
            // MultiplyCharacterStat(characterItemInstance, "WalkSpeed", cmc.characterPreset.moveSpeedFactor);
            // MultiplyCharacterStat(characterItemInstance, "RunSpeed", cmc.characterPreset.moveSpeedFactor);
 
+            // Snapshots can change while equipment loads. Keep the host's flag
+            // intact and apply local exceptions (including older hosts' pets).
+            var modelRoot = cmc.characterModel;
+            var showBar = entry.ShowHealthBar && !entry.IsVehicle && !PlayerPet.IsReplica(cmc) &&
+                          !(modelRoot != null && modelRoot.name.Contains("0_CharacterModel_Custom_Enemy_Invisable"));
             var health = cmc.Health;
             if (health)
             {
                 health.autoInit = false;
-                health.showHealthBar = entry.ShowHealthBar;
+                health.showHealthBar = showBar;
                 HealthTool.BindHealthToCharacter(health, cmc);
                 var maxHealth = entry.MaxHealth <= 0f ? Mathf.Max(entry.MaxHealth, entry.CurrentHealth) : entry.MaxHealth;
 
@@ -2811,10 +2815,10 @@ public sealed partial class AISyncService
                     {
                     }
                 }
-                HealthM.Instance.ForceSetHealth(health, maxHealth, entry.CurrentHealth, true, entry.BodyArmor, entry.HeadArmor);
+                HealthM.Instance.ForceSetHealth(health, maxHealth, entry.CurrentHealth, showBar, entry.BodyArmor, entry.HeadArmor);
             }
 
-            if (entry.ShowHealthBar)
+            if (showBar)
             {
                 if (!instance.GetComponent<AutoRequestHealthBar>())
                     instance.AddComponent<AutoRequestHealthBar>();
@@ -2826,11 +2830,6 @@ public sealed partial class AISyncService
                     Object.Destroy(autoRequest);
             }
 
-            if(entry.IsVehicle)
-            {
-                cmc.Health.showHealthBar = false;
-            }
-            
             var replica = new RemoteAIReplica(entry.Id, instance, cmc, entry, this);
             _clientReplicas[entry.Id] = replica;
             completed = true;
@@ -4346,7 +4345,7 @@ public sealed partial class AISyncService
             _suppressHealthReport = true;
             try
             {
-                HealthM.Instance.ForceSetHealth(_health, max, current, true, bodyArmor, headArmor);
+                HealthM.Instance.ForceSetHealth(_health, max, current, _health.showHealthBar, bodyArmor, headArmor);
                 _lastAppliedHealth = values;
                 _lastHealthHidden = hidden;
                 _hasAppliedHealth = true;

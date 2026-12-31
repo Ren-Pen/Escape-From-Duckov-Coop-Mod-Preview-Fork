@@ -701,9 +701,22 @@ public class HealthM : MonoBehaviour
     private static bool CanRequestHealthBar(Health h)
     {
         if (!h || BunkerGuestHider.IsHidden(h)) return false;
+        if (IsRemotePetHealth(h))
+        {
+            if (h.showHealthBar) SuppressHealthBar(h);
+            return false;
+        }
         if (!IsVehicleHealth(h)) return true;
         SuppressHealthBar(h);
         return false;
+    }
+
+    internal static bool IsRemotePetHealth(Health health)
+    {
+        var net = NetService.Instance;
+        if (!health || net?.networkStarted != true || net.IsServer) return false;
+        var actor = health.TryGetCharacter();
+        return PlayerPet.IsReplica(actor) && actor.Health == health;
     }
 
     public static bool IsVehicleHealth(Health h)

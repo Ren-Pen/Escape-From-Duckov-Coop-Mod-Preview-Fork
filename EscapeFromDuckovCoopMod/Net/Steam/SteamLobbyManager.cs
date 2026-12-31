@@ -22,7 +22,7 @@ namespace EscapeFromDuckovCoopMod
                 : this(lobbyId, lobbyName, hostName, memberCount, maxMembers, requiresPassword, sharedMode, null, null) { }
 
             internal LobbyInfo(CSteamID lobbyId, string lobbyName, string hostName, int memberCount, int maxMembers,
-                bool requiresPassword, bool? sharedMode, SteamLobbyVisibility? visibility, string friendNames)
+                bool requiresPassword, bool? sharedMode, SteamLobbyVisibility? visibility, string friendNames, string modVersion = null)
             {
                 LobbyId = lobbyId;
                 LobbyName = lobbyName;
@@ -33,6 +33,7 @@ namespace EscapeFromDuckovCoopMod
                 SharedMode = sharedMode;
                 Visibility = visibility;
                 FriendNames = friendNames;
+                ModVersion = modVersion;
             }
 
             public CSteamID LobbyId { get; }
@@ -43,6 +44,7 @@ namespace EscapeFromDuckovCoopMod
             public bool RequiresPassword { get; }
             public bool? SharedMode { get; }
             public SteamLobbyVisibility? Visibility { get; }
+            public string ModVersion { get; }
             // Local Steam presence only. Never publish or log the user's friend list.
             internal string FriendNames { get; }
             internal bool HasFriend => FriendNames != null;
@@ -64,7 +66,8 @@ namespace EscapeFromDuckovCoopMod
             None,
             SteamNotInitialized,
             LobbyMetadataUnavailable,
-            IncorrectPassword
+            IncorrectPassword,
+            VersionMismatch
         }
 
         private sealed class LobbyMetadata
@@ -92,6 +95,7 @@ namespace EscapeFromDuckovCoopMod
 
         private readonly Dictionary<CSteamID, LobbyMetadata> _lobbyMetadata = new();
         private readonly HashSet<CSteamID> _publicLobbies = new();
+        private readonly HashSet<CSteamID> _requestedLobbyData = new();
         private readonly Dictionary<CSteamID, string> _friendsInLobbies = new();
         private int _searchGeneration;
         private readonly List<LobbyInfo> _availableLobbies = new();
@@ -104,7 +108,9 @@ namespace EscapeFromDuckovCoopMod
 
         public bool IsInLobby => _currentLobbyId != CSteamID.Nil;
         public bool IsLobbyRequestPending { get; private set; }
-        private bool _cancelledLobbyRequest;
+        private CSteamID _pendingJoinId = CSteamID.Nil;
+        private readonly HashSet<CSteamID> _cancelledJoins = new();
+        private bool _creationPending;
         private bool _awaitingCreatedLobbyEntry;
         public bool IsHost => _isHost;
         public CSteamID CurrentLobbyId => _currentLobbyId;
@@ -144,9 +150,16 @@ namespace EscapeFromDuckovCoopMod
             // entry after CreateLobby needs the global notification.
             _lobbyEnterCallback = Callback<LobbyEnter_t>.Create(callback =>
             {
-                if (callback.m_EChatRoomEnterResponse != (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess) return;
-                if (!_cancelledLobbyRequest && (!_awaitingCreatedLobbyEntry ||
-                    SteamMatchmaking.GetLobbyOwner(new CSteamID(callback.m_ulSteamIDLobby)) != SteamUser.GetSteamID())) return;
+                var id = new CSteamID(callback.m_ulSteamIDLobby);
+                var success = callback.m_EChatRoomEnterResponse == (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess;
+                // Cancel stops our call result, but Steam can still complete the join.
+                if (_cancelledJoins.Remove(id))
+                {
+                    if (success && id != _currentLobbyId && id != _pendingJoinId)
+                        SteamMatchmaking.LeaveLobby(id);
+                    return;
+                }
+                if (!success || !_awaitingCreatedLobbyEntry || SteamMatchmaking.GetLobbyOwner(id) != SteamUser.GetSteamID()) return;
                 _awaitingCreatedLobbyEntry = false;
                 OnLobbyEnter(callback);
             });
@@ -176,10 +189,10 @@ namespace EscapeFromDuckovCoopMod
 
             Debug.Log($"[SteamLobby] 创建Lobby，最大玩家数: {_pendingLobbyOptions.MaxPlayers}，可见性: {_pendingLobbyOptions.Visibility}");
 
-            _lobbyJoinResult.Cancel();
+            CancelPendingJoin();
             if (ConnectionRecovery.Pending) ConnectionRecovery.Cancel();
             _awaitingCreatedLobbyEntry = true;
-            _cancelledLobbyRequest = false;
+            _creationPending = true;
             IsLobbyRequestPending = true;
             SteamAPICall_t apiCall = SteamMatchmaking.CreateLobby(
                 lobbyType,
@@ -190,15 +203,20 @@ namespace EscapeFromDuckovCoopMod
 
         public void RequestLobbyList()
         {
-            if (IsInLobby || IsLobbyRequestPending) return;
+            if (IsInLobby || IsLobbyRequestPending)
+            {
+                CoopSessionLog.Write("SteamLobby", $"Search skipped inLobby={IsInLobby} pending={IsLobbyRequestPending}");
+                return;
+            }
             if (!SteamManager.Initialized)
             {
                 Debug.LogWarning("[SteamLobby] 无法请求Lobby列表：Steam未初始化");
                 return;
             }
 
-            Debug.Log("[SteamLobby] 请求当前游戏的Lobby列表");
+            CoopSessionLog.Write("SteamLobby", $"Search start version={BuildInfo.ModVersion} protocol={SteamPacketCodec.LobbyProtocol}");
             _publicLobbies.Clear();
+            _requestedLobbyData.Clear();
             _friendsInLobbies.Clear();
             _lobbyMetadata.Clear();
             _availableLobbies.Clear();
@@ -238,9 +256,19 @@ namespace EscapeFromDuckovCoopMod
             foreach (var id in _friendsInLobbies.Keys)
             {
                 if (_publicLobbies.Contains(id)) CacheLobbySnapshot(id, false);
-                else SteamMatchmaking.RequestLobbyData(id);
+                else RequestSearchData(id);
             }
             if (_friendsInLobbies.Count > 0) RefreshLobbyListCache();
+        }
+
+        private void RequestSearchData(CSteamID id)
+        {
+            // Friend presence and public search can return the same lobby in either order.
+            if (_requestedLobbyData.Add(id) && !SteamMatchmaking.RequestLobbyData(id))
+            {
+                _requestedLobbyData.Remove(id);
+                CoopSessionLog.Write("SteamLobby", "Metadata request failed");
+            }
         }
 
         public bool TryGetLobbyInfo(CSteamID lobbyId, out LobbyInfo info)
@@ -257,6 +285,13 @@ namespace EscapeFromDuckovCoopMod
 
         public bool TryJoinLobbyWithPassword(CSteamID lobbyId, string password, out LobbyJoinError error)
         {
+            if (!ValidateLobbyJoin(lobbyId, password, out error)) return false;
+            JoinLobby(lobbyId);
+            return true;
+        }
+
+        internal bool ValidateLobbyJoin(CSteamID lobbyId, string password, out LobbyJoinError error)
+        {
             error = LobbyJoinError.None;
 
             if (!SteamManager.Initialized)
@@ -265,11 +300,17 @@ namespace EscapeFromDuckovCoopMod
                 return false;
             }
 
-            if (!_lobbyMetadata.TryGetValue(lobbyId, out var meta) ||
+            if (!_lobbyMetadata.TryGetValue(lobbyId, out var meta) || string.IsNullOrWhiteSpace(meta.Info.ModVersion) ||
                 (meta.Info.RequiresPassword && string.IsNullOrEmpty(meta.PasswordHash)))
             {
                 error = LobbyJoinError.LobbyMetadataUnavailable;
                 SteamMatchmaking.RequestLobbyData(lobbyId);
+                return false;
+            }
+
+            if (meta.Info.ModVersion != BuildInfo.ModVersion)
+            {
+                error = LobbyJoinError.VersionMismatch;
                 return false;
             }
 
@@ -283,7 +324,6 @@ namespace EscapeFromDuckovCoopMod
                 }
             }
 
-            JoinLobby(lobbyId);
             return true;
         }
 
@@ -301,20 +341,24 @@ namespace EscapeFromDuckovCoopMod
 
             Debug.Log($"[SteamLobby] 加入Lobby: {lobbyId}");
             if (onMissing == null && ConnectionRecovery.Pending) ConnectionRecovery.Cancel();
+            CancelPendingJoin();
+            _cancelledJoins.Remove(lobbyId);
+            _pendingJoinId = lobbyId;
             _awaitingCreatedLobbyEntry = false;
-            _cancelledLobbyRequest = false;
+            _creationPending = false;
             IsLobbyRequestPending = true;
             // Set replaces the previous handle, even when retrying the same lobby.
             _lobbyJoinResult.Set(SteamMatchmaking.JoinLobby(lobbyId), (result, ioFailure) =>
             {
-                if (!IsLobbyRequestPending || _cancelledLobbyRequest) return;
+                if (!IsLobbyRequestPending || _pendingJoinId != lobbyId) return;
+                if (!ioFailure && result.m_ulSteamIDLobby != 0 && result.m_ulSteamIDLobby != lobbyId.m_SteamID) return;
+                _pendingJoinId = CSteamID.Nil;
                 if (ioFailure)
                 {
                     IsLobbyRequestPending = false;
                     Debug.LogError("[SteamLobby] 加入Lobby失败: I/O");
                     return;
                 }
-                if (result.m_ulSteamIDLobby != 0 && result.m_ulSteamIDLobby != lobbyId.m_SteamID) return;
                 var response = (EChatRoomEnterResponse)result.m_EChatRoomEnterResponse;
                 if (onMissing != null && response == EChatRoomEnterResponse.k_EChatRoomEnterResponseDoesntExist)
                 {
@@ -339,11 +383,19 @@ namespace EscapeFromDuckovCoopMod
             ApplyLobbyMetadata(options);
         }
 
-        public void LeaveLobby()
+        private void CancelPendingJoin()
         {
             _lobbyJoinResult?.Cancel();
+            if (_pendingJoinId == CSteamID.Nil) return;
+            _cancelledJoins.Add(_pendingJoinId);
+            _pendingJoinId = CSteamID.Nil;
+        }
+
+        public void LeaveLobby()
+        {
+            CancelPendingJoin();
             _awaitingCreatedLobbyEntry = false;
-            if (IsLobbyRequestPending) _cancelledLobbyRequest = true;
+            _creationPending = false;
             IsLobbyRequestPending = false;
             if (_currentLobbyId != CSteamID.Nil)
             {
@@ -421,13 +473,18 @@ namespace EscapeFromDuckovCoopMod
 
         private void OnLobbyCreated(LobbyCreated_t callback, bool bIOFailure)
         {
-            IsLobbyRequestPending = false;
-            if (_cancelledLobbyRequest)
+            // Accepting an invitation can supersede creation. A late create
+            // result must not clear the pending join or replace the new lobby.
+            if (!_creationPending)
             {
-                if (!bIOFailure && callback.m_eResult == EResult.k_EResultOK)
-                    SteamMatchmaking.LeaveLobby(new CSteamID(callback.m_ulSteamIDLobby));
+                var id = new CSteamID(callback.m_ulSteamIDLobby);
+                if (!bIOFailure && callback.m_eResult == EResult.k_EResultOK &&
+                    id != _currentLobbyId && id != _pendingJoinId)
+                    SteamMatchmaking.LeaveLobby(id);
                 return;
             }
+            _creationPending = false;
+            IsLobbyRequestPending = false;
             if (bIOFailure || callback.m_eResult != EResult.k_EResultOK)
             {
                 _awaitingCreatedLobbyEntry = false;
@@ -496,7 +553,8 @@ namespace EscapeFromDuckovCoopMod
                     !string.IsNullOrEmpty(passwordHash),
                     sharedMode,
                     options.Visibility,
-                    null
+                    null,
+                    BuildInfo.ModVersion
                 ),
                 PasswordHash = passwordHash
             };
@@ -508,11 +566,6 @@ namespace EscapeFromDuckovCoopMod
         private void OnLobbyEnter(LobbyEnter_t callback)
         {
             IsLobbyRequestPending = false;
-            if (_cancelledLobbyRequest)
-            {
-                SteamMatchmaking.LeaveLobby(new CSteamID(callback.m_ulSteamIDLobby));
-                return;
-            }
             _currentLobbyId = new CSteamID(callback.m_ulSteamIDLobby);
 
             if (callback.m_EChatRoomEnterResponse == (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess)
@@ -631,7 +684,8 @@ namespace EscapeFromDuckovCoopMod
                     meta.Info.RequiresPassword,
                     meta.Info.SharedMode,
                     meta.Info.Visibility,
-                    meta.Info.FriendNames
+                    meta.Info.FriendNames,
+                    meta.Info.ModVersion
                 );
                 _lobbyMetadata[lobbyId] = meta;
                 RefreshLobbyListCache();
@@ -642,6 +696,7 @@ namespace EscapeFromDuckovCoopMod
         {
             if (bIOFailure)
             {
+                CoopSessionLog.Write("SteamLobby", "Public search failed (Steam I/O)");
                 Debug.LogError("[SteamLobby] 获取Lobby列表失败");
                 return;
             }
@@ -653,9 +708,12 @@ namespace EscapeFromDuckovCoopMod
                 var lobbyId = SteamMatchmaking.GetLobbyByIndex(i);
 
                 if (!_publicLobbies.Add(lobbyId)) continue;
-                CacheLobbySnapshot(lobbyId, false);
+                CacheLobbySnapshot(lobbyId, publish: false, requestMissing: true);
             }
             RefreshLobbyListCache();
+            var visible = _availableLobbies.Count(info => _publicLobbies.Contains(info.LobbyId));
+            var compatible = _availableLobbies.Count(info => _publicLobbies.Contains(info.LobbyId) && info.ModVersion == BuildInfo.ModVersion);
+            CoopSessionLog.Write("SteamLobby", $"Public returned={callback.m_nLobbiesMatching} visible={visible} sameVersion={compatible} metadataRequested={_publicLobbies.Count(_requestedLobbyData.Contains)}");
         }
 
         private void OnLobbyDataUpdate(LobbyDataUpdate_t callback)
@@ -665,14 +723,20 @@ namespace EscapeFromDuckovCoopMod
             if (lobbyId != _currentLobbyId && !_publicLobbies.Contains(lobbyId) && !_friendsInLobbies.ContainsKey(lobbyId)) return;
             if (callback.m_bSuccess == 0)
             {
-                if (lobbyId != _currentLobbyId && _lobbyMetadata.Remove(lobbyId)) RefreshLobbyListCache();
+                // A failed presence lookup can race a valid result from the public search.
+                var overlappingLookup = _publicLobbies.Contains(lobbyId) && _requestedLobbyData.Contains(lobbyId);
+                if (lobbyId != _currentLobbyId && !overlappingLookup && _lobbyMetadata.Remove(lobbyId))
+                    RefreshLobbyListCache();
                 return;
             }
 
+            var wasVisible = _lobbyMetadata.ContainsKey(lobbyId);
             CacheLobbySnapshot(lobbyId);
+            if (!wasVisible && _publicLobbies.Contains(lobbyId) && _lobbyMetadata.ContainsKey(lobbyId))
+                CoopSessionLog.Write("SteamLobby", $"Public metadata received visible={_publicLobbies.Count(_lobbyMetadata.ContainsKey)}");
         }
 
-        private void CacheLobbySnapshot(CSteamID lobbyId, bool publish = true)
+        private void CacheLobbySnapshot(CSteamID lobbyId, bool publish = true, bool requestMissing = false)
         {
             // A friend's lobby can belong to another mod sharing the same AppID.
             // Older hosts don't advertise visibility. A limited public search
@@ -684,11 +748,18 @@ namespace EscapeFromDuckovCoopMod
                 "public" => SteamLobbyVisibility.Public,
                 _ => _publicLobbies.Contains(lobbyId) ? SteamLobbyVisibility.Public : null
             };
+            var modId = SteamMatchmaking.GetLobbyData(lobbyId, LobbyModIdKey);
+            var protocol = SteamMatchmaking.GetLobbyData(lobbyId, LobbyProtocolKey);
+            var version = SteamMatchmaking.GetLobbyData(lobbyId, LobbyVersionKey);
+            // Steam may deliver the list before the lobby data. Only the initial
+            // result can trigger a retry, never the data update callback itself.
+            if (requestMissing && (string.IsNullOrEmpty(modId) || string.IsNullOrEmpty(protocol) || string.IsNullOrWhiteSpace(version)))
+                RequestSearchData(lobbyId);
+
+            // Version gates joining, not discovery. Older hosts share the same protocol.
             if (lobbyId != _currentLobbyId &&
                 ((!hasFriend && visibility == SteamLobbyVisibility.FriendsOnly) ||
-                 SteamMatchmaking.GetLobbyData(lobbyId, LobbyModIdKey) != LobbyModIdentifier ||
-                 SteamMatchmaking.GetLobbyData(lobbyId, LobbyProtocolKey) != SteamPacketCodec.LobbyProtocol ||
-                 SteamMatchmaking.GetLobbyData(lobbyId, LobbyVersionKey) != BuildInfo.ModVersion))
+                 modId != LobbyModIdentifier || protocol != SteamPacketCodec.LobbyProtocol))
             {
                 if (_lobbyMetadata.Remove(lobbyId) && publish) RefreshLobbyListCache();
                 return;
@@ -725,7 +796,7 @@ namespace EscapeFromDuckovCoopMod
             _lobbyMetadata[lobbyId] = new LobbyMetadata
             {
                 Info = new LobbyInfo(lobbyId, lobbyName, hostName, memberCount, maxMembers, requiresPassword,
-                    sharedMode, visibility, friendNames),
+                    sharedMode, visibility, friendNames, version),
                 PasswordHash = passwordHash
             };
 
@@ -736,7 +807,8 @@ namespace EscapeFromDuckovCoopMod
         {
             _availableLobbies.Clear();
             _availableLobbies.AddRange(_lobbyMetadata.Values.Select(meta => meta.Info)
-                .OrderByDescending(info => info.HasFriend).ThenBy(info => info.LobbyName, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(info => info.HasFriend).ThenByDescending(info => info.ModVersion == BuildInfo.ModVersion)
+                .ThenBy(info => info.LobbyName, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(info => info.LobbyId.m_SteamID));
             LobbyListUpdated?.Invoke(_availableLobbies);
         }

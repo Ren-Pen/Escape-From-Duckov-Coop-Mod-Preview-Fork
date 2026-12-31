@@ -12,7 +12,7 @@ internal sealed class SteamReliableSendQueue
     internal int Count => _frames.Count;
     internal int PendingBytes => _bytes;
     internal int PeakPendingBytes => _peakBytes;
-    
+
     internal double OldestPendingAgeMs(double now)
     {
         if (_frames.Count == 0)
@@ -20,7 +20,7 @@ internal sealed class SteamReliableSendQueue
 
         return Math.Max(0d, (now - _frames.Peek().EnqueuedAt) * 1000d);
     }
-    
+
     internal bool IsStalled(double now) => Count > 0 && now - _lastProgress >= StallTimeoutSeconds;
     internal (byte[] Data, int Flags) Peek()
     {

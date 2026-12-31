@@ -116,7 +116,11 @@ internal static class SharedHomeQuests
         // Task.SetupSaveData updates counters without publishing a new completion or guest request.
         foreach (var (task, value) in updates)
         {
+            var finished = task.IsFinished();
             task.SetupSaveData(value);
+            // Native task initialization also toggles listeners and objective
+            // markers. Restore it when an objective crosses its completion threshold.
+            if (finished != task.IsFinished()) return false;
             Baselines[Key(task)] = task.GenerateSaveData();
         }
         foreach (var (quest, value) in inspections) quest.NeedInspection = value;

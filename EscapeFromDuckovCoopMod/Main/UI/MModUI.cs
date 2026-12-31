@@ -189,6 +189,7 @@ public partial class MModUI : MonoBehaviour
 
     // Steam相关属性
     private SteamLobbyManager LobbyManager => SteamLobbyManager.Instance;
+    private SteamLobbyManager _boundLobbyManager;
     internal NetworkTransportMode TransportMode => Service?.TransportMode ?? NetworkTransportMode.Direct;
 
     // 公开属性供布局构建器访问
@@ -402,15 +403,7 @@ public partial class MModUI : MonoBehaviour
         }
 
         // 注册Steam Lobby相关事件
-        if (LobbyManager != null)
-        {
-            LobbyManager.LobbyListUpdated -= OnLobbyListUpdated;
-            LobbyManager.LobbyListUpdated += OnLobbyListUpdated;
-            LobbyManager.LobbyJoined -= OnLobbyJoined;
-            LobbyManager.LobbyJoined += OnLobbyJoined;
-            _steamLobbyInfos.Clear();
-            _steamLobbyInfos.AddRange(LobbyManager.AvailableLobbies);
-        }
+        BindSteamLobbyManager();
 
         CreateUI();
     }
@@ -478,13 +471,40 @@ public partial class MModUI : MonoBehaviour
         UpdateSteamLobbyList();
     }
 
+    private SteamLobbyManager BindSteamLobbyManager()
+    {
+        var manager = LobbyManager;
+        // Steam may have finished starting after the mod initialized.
+        if (manager == null && SteamManager.Initialized && SteamP2PLoader.Instance != null)
+        {
+            SteamP2PLoader.Instance.Init();
+            manager = LobbyManager;
+        }
+        if (ReferenceEquals(manager, _boundLobbyManager)) return manager;
+        UnbindSteamLobbyManager();
+        _steamLobbyInfos.Clear();
+        _steamListDirty = true;
+        _boundLobbyManager = manager;
+        if (manager != null)
+        {
+            manager.LobbyListUpdated += OnLobbyListUpdated;
+            manager.LobbyJoined += OnLobbyJoined;
+            _steamLobbyInfos.AddRange(manager.AvailableLobbies);
+        }
+        return manager;
+    }
+
+    private void UnbindSteamLobbyManager()
+    {
+        if (_boundLobbyManager == null) return;
+        _boundLobbyManager.LobbyListUpdated -= OnLobbyListUpdated;
+        _boundLobbyManager.LobbyJoined -= OnLobbyJoined;
+        _boundLobbyManager = null;
+    }
+
     private void OnDestroy()
     {
-        if (LobbyManager != null)
-        {
-            LobbyManager.LobbyListUpdated -= OnLobbyListUpdated;
-            LobbyManager.LobbyJoined -= OnLobbyJoined;
-        }
+        UnbindSteamLobbyManager();
     }
 
     private void OnLobbyListUpdated(IReadOnlyList<SteamLobbyManager.LobbyInfo> lobbies)
@@ -499,7 +519,7 @@ public partial class MModUI : MonoBehaviour
                 if (a.LobbyId != b.LobbyId || a.LobbyName != b.LobbyName || a.HostName != b.HostName ||
                     a.MemberCount != b.MemberCount || a.MaxMembers != b.MaxMembers ||
                     a.RequiresPassword != b.RequiresPassword || a.SharedMode != b.SharedMode ||
-                    a.Visibility != b.Visibility || a.FriendNames != b.FriendNames) break;
+                    a.Visibility != b.Visibility || a.FriendNames != b.FriendNames || a.ModVersion != b.ModVersion) break;
             }
             if (i == lobbies.Count) return;
         }
@@ -3111,10 +3131,8 @@ public partial class MModUI : MonoBehaviour
         });
 
         // 刷新按钮
-        CreateModernButton("RefreshBtn", steamHeaderGroup.transform, CoopLocalization.Get("ui.steam.refresh"), () =>
-        {
-            if (LobbyManager != null) LobbyManager.RequestLobbyList();
-        }, 108, GlassTheme.ButtonBg, 38, 15);
+        CreateModernButton("RefreshBtn", steamHeaderGroup.transform, CoopLocalization.Get("ui.steam.refresh"),
+            RefreshSteamBrowser, 108, GlassTheme.ButtonBg, 38, 15);
 
         var filters = CreateHorizontalGroup(steamHeader.transform, "LobbyFilters");
         filters.GetComponent<HorizontalLayoutGroup>().spacing = 6;
@@ -3442,18 +3460,22 @@ public partial class MModUI : MonoBehaviour
 
     private void RefreshSteamBrowser()
     {
-        if (TransportMode == NetworkTransportMode.SteamP2P && !RoomPanel.InSession && LobbyManager != null)
+        if (TransportMode != NetworkTransportMode.SteamP2P || RoomPanel.InSession) return;
+        var manager = BindSteamLobbyManager();
+        if (manager == null)
         {
-            // 清空缓存，强制刷新UI
-            _steamListDirty = true;
-            LobbyManager.RequestLobbyList();
+            CoopSessionLog.Write("SteamLobby", "Search unavailable");
+            SetStatusText("[!] " + CoopLocalization.Get("ui.steam.error.notInitialized"), ModernColors.Error);
+            return;
         }
+        _steamListDirty = true;
+        manager.RequestLobbyList();
     }
 
     private void OnSteamCreate()
     {
         if (RoomPanel.InSession) return;
-        var manager = LobbyManager;
+        var manager = BindSteamLobbyManager();
         if (manager == null)
         {
             SetStatusText("[!] " + CoopLocalization.Get("ui.steam.error.notInitialized"), ModernColors.Error);
@@ -3547,7 +3569,9 @@ public partial class MModUI : MonoBehaviour
         if (lobby.HasFriend)
             CreateBadge(infoRow.transform, CoopLocalization.Get("ui.steam.filter.friendsPlaying"), ModernColors.Success)
                 .GetComponent<LayoutElement>().preferredWidth = 112;
-        var host = CreateText("LobbyHost", infoRow.transform, lobby.HostName, 13, ModernColors.TextSecondary);
+        var mismatch = !string.IsNullOrWhiteSpace(lobby.ModVersion) && lobby.ModVersion != BuildInfo.ModVersion;
+        var hostLabel = mismatch ? $"[v{lobby.ModVersion}] {lobby.HostName}" : lobby.HostName;
+        var host = CreateText("LobbyHost", infoRow.transform, hostLabel, 13, mismatch ? ModernColors.Warning : ModernColors.TextSecondary);
         host.richText = false;
         host.raycastTarget = false;
         host.enableWordWrapping = false;
@@ -3586,6 +3610,23 @@ public partial class MModUI : MonoBehaviour
             return;
         }
 
+        // Check the current snapshot before starting a client. The row may
+        // have changed since it was rendered, especially during a refresh.
+        var password = lobby.RequiresPassword ? _steamJoinPassword : string.Empty;
+        if (!manager.ValidateLobbyJoin(lobby.LobbyId, password, out var error))
+        {
+            var key = error switch
+            {
+                SteamLobbyManager.LobbyJoinError.SteamNotInitialized => "ui.steam.error.notInitialized",
+                SteamLobbyManager.LobbyJoinError.LobbyMetadataUnavailable => "ui.steam.error.metadata",
+                SteamLobbyManager.LobbyJoinError.VersionMismatch => "ui.steam.protocolMismatch",
+                SteamLobbyManager.LobbyJoinError.IncorrectPassword => "ui.steam.error.password",
+                _ => "ui.steam.error.generic"
+            };
+            SetStatusText("[!] " + CoopLocalization.Get(key), ModernColors.Error);
+            return;
+        }
+
         // 检查是否在关卡内 - 必须在游戏中才能加入
         if (!CheckCanConnect())
         {
@@ -3602,27 +3643,8 @@ public partial class MModUI : MonoBehaviour
             NetService.Instance?.StartNetwork(false);
         }
 
-        var password = lobby.RequiresPassword ? _steamJoinPassword : string.Empty;
-        Debug.Log($"[MModUI] 调用 TryJoinLobbyWithPassword, 需要密码: {lobby.RequiresPassword}");
-
-        if (manager.TryJoinLobbyWithPassword(lobby.LobbyId, password, out var error))
-        {
-            Debug.Log($"[MModUI] 加入请求已发送，等待Steam响应");
-            SetStatusText("[*] " + CoopLocalization.Get("ui.status.connecting"), ModernColors.Info);
-            return;
-        }
-
-        // 处理错误
-        Debug.LogError($"[MModUI] 加入房间失败: {error}");
-        string errorMsg = error switch
-        {
-            SteamLobbyManager.LobbyJoinError.SteamNotInitialized => "[!] " + CoopLocalization.Get("ui.steam.error.notInitialized"),
-            SteamLobbyManager.LobbyJoinError.LobbyMetadataUnavailable => "[!] " + CoopLocalization.Get("ui.steam.error.metadata"),
-            SteamLobbyManager.LobbyJoinError.IncorrectPassword => "[!] " + CoopLocalization.Get("ui.steam.error.password"),
-            _ => "[!] " + CoopLocalization.Get("ui.steam.error.generic")
-        };
-
-        SetStatusText(errorMsg, ModernColors.Error);
+        manager.JoinLobby(lobby.LobbyId);
+        SetStatusText("[*] " + CoopLocalization.Get("ui.status.connecting"), ModernColors.Info);
     }
 
     #endregion

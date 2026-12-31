@@ -350,6 +350,14 @@ public static class HealthILHelper
 [HarmonyPatch(typeof(HealthBarManager), "CreateHealthBarFor")]
 internal static class Patch_HealthBarManager_CreateSteamNameForRemotePlayers
 {
+    // Direct calls to the manager bypass Health.showHealthBar.
+    private static bool Prefix(Health health)
+    {
+        if (!HealthM.IsRemotePetHealth(health)) return true;
+        HealthM.SuppressHealthBar(health);
+        return false;
+    }
+
     private static void Postfix(HealthBar __result, Health health)
     {
         HealthBarNameDisplay.TryApplyToHealthBar(__result, health);

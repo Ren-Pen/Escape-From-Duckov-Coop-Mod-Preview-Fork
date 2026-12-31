@@ -7,28 +7,6 @@ namespace EscapeFromDuckovCoopMod;
 internal static class SquadHealthColors
 {
     internal static readonly Color Green = new Color32(100, 230, 154, 255);
-    private static Image _localFill;
-    private static Color _original;
-
-    // The personal HUD keeps its prefab color across joins and disconnects.
-    [HarmonyPostfix, HarmonyPatch(typeof(HealthHUD), "Update")]
-    private static void Local(Image ___fillImage, CharacterMainControl ___characterMainControl)
-    {
-        if (NetService.Instance?.networkStarted != true || !___characterMainControl ||
-            ___characterMainControl != CharacterMainControl.Main || !___fillImage)
-        {
-            if (_localFill && _localFill.color == Green) _localFill.color = _original;
-            _localFill = null;
-            return;
-        }
-
-        if (_localFill != ___fillImage)
-        {
-            _localFill = ___fillImage;
-            _original = _localFill.color;
-        }
-        if (_localFill.color != Green) _localFill.color = Green;
-    }
 
     // Refresh first restores the native gradient, including on pool reuse by
     // enemies. Leave the damage trail, hurt flash and death indicator intact.

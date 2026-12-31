@@ -17,15 +17,18 @@ internal static class RescueFeedback
     private static Canvas Overlay()
     {
         if (_canvas) return _canvas;
-        var go = new GameObject("RescueHUD", typeof(Canvas), typeof(CanvasScaler));
+        var go = new GameObject("RescueHUD", typeof(Canvas));
+        go.SetActive(false);
         Object.DontDestroyOnLoad(go);
         _canvas = go.GetComponent<Canvas>();
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 2400;
-        var scaler = go.GetComponent<CanvasScaler>();
+        var scaler = go.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = .5f;
+        // Keep notifications in the same height-based units as SquadHud.NoticeTop.
+        scaler.matchWidthOrHeight = 1f;
+        go.SetActive(true);
         return _canvas;
     }
 

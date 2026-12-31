@@ -43,15 +43,9 @@ internal static class PlayerMapCompatibility
     private static Role Identify(CharacterMainControl actor)
     {
         if (actor == CharacterMainControl.Main) return Role.Self;
-        var level = LevelManager.Instance;
-        var pet = level ? level.PetCharacter : null;
-        if (actor == pet) return Role.Pet;
-        if (actor.TryGetComponent<RemoteAIReplicaTag>(out _))
-        {
-            // A synced AI can carry both tags. Match only the actual pet preset.
-            return pet && pet.characterPreset && actor.characterPreset == pet.characterPreset &&
-                actor.Team == pet.Team ? Role.PetReplica : Role.Other;
-        }
+        if (PlayerPet.IsLocal(actor)) return Role.Pet;
+        if (PlayerPet.IsReplica(actor)) return Role.PetReplica;
+        if (actor.TryGetComponent<RemoteAIReplicaTag>(out _)) return Role.Other;
         return actor.TryGetComponent<RemoteReplicaTag>(out _) ? Role.Teammate : Role.Other;
     }
 

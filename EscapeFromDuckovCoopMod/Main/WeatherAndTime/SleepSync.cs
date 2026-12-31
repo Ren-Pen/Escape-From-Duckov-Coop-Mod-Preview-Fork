@@ -23,6 +23,8 @@ internal static class SleepSync
     private static SleepView _view;
     private static bool _queued;
     private static float _deadline, _busyUntil;
+    private static bool _replayingGuest;
+    private static int _hostShortcutFrame = -1;
     private static int _failedFrame = -1;
 
     private static bool AtBase => LevelManager.LevelInited && !SceneLoader.IsSceneLoading &&
@@ -61,7 +63,12 @@ internal static class SleepSync
             !AtBase || !HasShortcuts) return true;
         if (net.IsServer)
         {
-            // Leave the entire native loop intact, including host replay.
+            // A storm shortcut runs several steps synchronously. Allow that
+            // loop and the approved guest replay, but not another local click
+            // just after a guest already advanced the clock.
+            if (_replayingGuest || _hostShortcutFrame == Time.frameCount) return true;
+            if (Time.unscaledTime < _busyUntil) return false;
+            _hostShortcutFrame = Time.frameCount;
             _busyUntil = Time.unscaledTime + 1.5f;
             return true;
         }
@@ -135,7 +142,9 @@ internal static class SleepSync
             if (CanSleep(context.Service, peer, request))
             {
                 _busyUntil = Time.unscaledTime + 1.5f;
-                Advance(request.Choice, request.Minutes);
+                _replayingGuest = true;
+                try { Advance(request.Choice, request.Minutes); }
+                finally { _replayingGuest = false; }
                 accepted = true;
                 COOPManager.Weather.PublishAfterSleep();
             }
@@ -237,6 +246,8 @@ internal static class SleepSync
         Handled.Clear();
         ClearPending();
         _busyUntil = 0;
+        _hostShortcutFrame = -1;
+        _replayingGuest = false;
         _failedFrame = -1;
     }
 }

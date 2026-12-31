@@ -545,6 +545,9 @@ public class ModUI : MonoBehaviour
             case SteamLobbyManager.LobbyJoinError.LobbyMetadataUnavailable:
                 status = CoopLocalization.Get("ui.steam.error.metadata");
                 break;
+            case SteamLobbyManager.LobbyJoinError.VersionMismatch:
+                status = CoopLocalization.Get("ui.steam.protocolMismatch");
+                break;
             case SteamLobbyManager.LobbyJoinError.IncorrectPassword:
                 status = CoopLocalization.Get("ui.steam.error.password");
                 break;
