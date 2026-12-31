@@ -1,7 +1,8 @@
+﻿using Steamworks;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using Steamworks;
+using static EscapeFromDuckovCoopMod.ModBehaviourF;
 using Debug = UnityEngine.Debug;
 
 namespace EscapeFromDuckovCoopMod;
@@ -308,9 +309,43 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
 
     public void LogConnections()
     {
+
+        var now = _now();
+
         foreach (var peer in _peers.Values)
-            if (_api.GetStatus(peer.Handle, out var state))
-                CoopLogSystem.WriteNetworkDiagnostic($"[SteamSockets] peer={peer.EndPoint} ready={peer.Ready} ping={state.m_nPing}ms quality={state.m_flConnectionQualityLocal:F2}/{state.m_flConnectionQualityRemote:F2} pendingReliable={state.m_cbPendingReliable}B pendingUnreliable={state.m_cbPendingUnreliable}B unacked={state.m_cbSentUnackedReliable}B queue={state.m_usecQueueTime.m_SteamNetworkingMicroseconds}us queuedReliable={peer.PendingReliable.Count} sendFailures={peer.SendFailures}");
+        {
+            if (peer.Closed)
+                continue;
+
+            if (!_api.GetStatus(peer.Handle, out var state))
+                continue;
+
+            var pending = peer.PendingReliable;
+
+            var nativeQueueMs =
+                state.m_usecQueueTime.m_SteamNetworkingMicroseconds / 1000d;
+
+            var appQueueAgeMs = pending.OldestPendingAgeMs(now);
+
+            CoopLogSystem.WriteNetworkDiagnostic(
+                $"[SteamSockets] " +
+                $"peer={peer.EndPoint} " +
+                $"ready={peer.Ready} " +
+                $"ping={state.m_nPing}ms " +
+                $"quality={state.m_flConnectionQualityLocal:F2}/" +
+                $"{state.m_flConnectionQualityRemote:F2} " +
+                $"pendingReliable={state.m_cbPendingReliable}B " +
+                $"pendingUnreliable={state.m_cbPendingUnreliable}B " +
+                $"unacked={state.m_cbSentUnackedReliable}B " +
+                $"queue={state.m_usecQueueTime.m_SteamNetworkingMicroseconds}us " +
+                $"nativeQueueMs={nativeQueueMs:F2} " +
+                $"queuedReliable={pending.Count} " +
+                $"queuedReliableBytes={pending.PendingBytes}B " +
+                $"peakPendingBytes={pending.PeakPendingBytes}B " +
+                $"oldestPendingAgeMs={appQueueAgeMs:F2} " +
+                $"sendFailures={peer.SendFailures}"
+            );
+        }
     }
 
     public override void Stop()
