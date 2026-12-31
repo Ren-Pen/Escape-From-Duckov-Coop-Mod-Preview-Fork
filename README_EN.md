@@ -1,60 +1,63 @@
-> [!IMPORTANT]
-> **This is an unofficial, independently maintained fork.** Its version numbers, packages and release notes are maintained here.
->
-> **Original author and repository** [Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview)
+# Escape From Duckov Co-op Mod (Unofficial)
 
-# EscapeFromDuckovCoopMod Unofficial-v1.0.0 (base on v1.5.4-pre)
+I started this fork of `v1.5.4-pre` because my friends and I play across regions, and sometimes a hit would take a second or more to register. We ended up adding squad pings and a teammate list along the way.
 
-[Download the player package](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/download/Unofficial-v1.0.0/EscapeFromDuckovCoopMod-Unofficial-v1.0.0-Player.zip) · [Release notes and source](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/tag/Unofficial-v1.0.0) · [简体中文](README.md)
+Original project by [Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview)
 
-## What changed from the original
+[Download Unofficial-v1.0.0](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/download/Unofficial-v1.0.0/EscapeFromDuckovCoopMod-Unofficial-v1.0.0.zip) · [Releases](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases) · [简体中文](README.md)
 
-This fork started from [v1.5.4-pre at 49da11d](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/commit/49da11d02506194a3d112efda2baadaa49091999). **Unofficial-v1.0.0** is the fork's first release. The multiplayer handshake still uses the upstream version number.
+## What changed?
 
-| Area | Changes in this fork |
-| --- | --- |
-| Squad pings | Middle-click in the world or on the map. World pings can identify enemies, dropped items and interactive objects. Teammates can respond, and pings can appear in chat. |
-| Squad status and rescue | A squad list shows health, distance and downed status. Overhead player health bars are green. Your personal HUD keeps its original color. Downed players see rescue progress and their countdown pauses during a rescue. |
-| Chat and HUD | Improved keyboard focus for chat and menus. Chat history stays above the input box. The HUD settings page includes squad display, pings, chat timestamps and background opacity. |
-| Steam multiplayer | Added lobby search and friend filters. Improved refresh and reconnect behavior, adjusted compression for two-player AI snapshots and shared-base loadouts, and added F10 diagnostics for send queues and hit round trips. |
-| Shared storage and base | Filtered storage updates changed entries. Deposit All refreshes the backpack and sends overflow to the host's pickup locker. Client fixes cover shop restocking, quest selection, sleep time and travel vote cancellation. |
-| Other mods | Compatibility changes address duplicate kill notices, missing map markers, duplicate player icons and host-side upgrade timers. Loot pings can use the item level mod's rules when installed. Optional mods are distributed separately. |
+- **Multiplayer.** Adjusted how the mod sends AI and loadout updates over Steam, tweaked reconnects and added lobby search by room, host or friend.
+- **Pings.** Middle-click an item on the ground to show your friends its name and distance. You can also ping enemies, containers, vending machines and spots on the map.
+- **Teammates.** The squad list shows health, distance and who's down. When someone starts reviving you, your timer pauses and you can see their progress.
+- **Shared storage.** A teammate depositing items no longer forces a full refresh of the category you're browsing. Deposit All updates your backpack and sends overflow to the host's pickup locker.
+- **Base.** Fixed shops getting stuck at zero on clients and quest lists losing your selection. Clients can also sleep to change the time and cancel a travel vote.
+
+I also fixed a few issues that showed up with other mods enabled, including duplicate kill notices, missing enemy markers on clients and building upgrade timers that still ran on the host.
+
+Each person can adjust the squad list, chat timestamps, ping sounds and key bindings under **Co-op settings → HUD**.
 
 ## Installation
 
-1. Enable [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) and [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491) on every machine. Disable the original Workshop co-op mod if installed. Keep both dependencies enabled.
-2. Download `EscapeFromDuckovCoopMod-Unofficial-v1.0.0-Player.zip` from **Assets** on the [release page](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/tag/Unofficial-v1.0.0). This is the only ZIP players need.
-3. Close the game and back up your saves and configuration. Right-click the game in Steam, select **Manage → Browse local files**, and open `Duckov_Data\Mods`. Create the `Mods` folder if needed.
-4. Move the old co-op mod outside `Mods`. Extract the entire `联机Mod1` folder from the player ZIP into `Mods`. Check for `Duckov_Data\Mods\联机Mod1\info.ini`. You can copy your old `Config` folder back when upgrading.
-5. Enable one copy of the co-op mod and look for **Unofficial-v1.0.0** in the top-right corner. Use the same player package on every machine. Shared mode checks enabled mods and DLLs, so matching `1.5.4-pre` labels alone are insufficient.
-6. For independent co-op, everyone should first load their own save with the tutorial completed and the bunker visited. Then host or join a room. Shared co-op is available from the main menu.
+1. Subscribe to [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) and [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491) on Steam and enable both. If you have the original co-op mod, disable it and keep the two dependencies enabled.
+2. [Download EscapeFromDuckovCoopMod-Unofficial-v1.0.0.zip](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/download/Unofficial-v1.0.0/EscapeFromDuckovCoopMod-Unofficial-v1.0.0.zip) and close the game. In your Steam library, right-click the game and choose **Manage → Browse local files**.
+3. Extract the entire `联机Mod1` folder into `Duckov_Data\Mods`. Create `Mods` if needed. You should now have `Duckov_Data\Mods\联机Mod1\info.ini`.
+4. Enable the mod in-game and look for `Unofficial-v1.0.0` in the top-right corner. **Everyone needs the same build.** Shared mode also checks the mods and DLLs each person has enabled.
 
-## Default ping controls
+If you're upgrading, back up your saves and move the old `联机Mod1` folder outside `Mods` first. You can copy your old `Config` folder back after installing.
 
-| Input | Action |
-| --- | --- |
-| Middle-click / double middle-click | Mark a target or location / signal danger |
-| Tap / hold middle mouse over a teammate's ping | Acknowledge / decline |
-| Z | Acknowledge the latest visible teammate ping |
-| Del | Remove your latest visible ping |
+For independent co-op, finish the tutorial and enter the bunker on your own save before hosting or joining a room. For shared co-op, start from the main menu.
 
-Each player can customize the ping and reply keys, sounds and duration in the HUD section of the co-op settings.
+## Ping controls
 
-## Building and troubleshooting
+- **Middle-click** to mark a target. **Double middle-click** to signal danger.
+- Tap the middle button over a teammate's ping to acknowledge it, or hold to decline. **Z** acknowledges the latest visible teammate ping.
+- Middle-click your own ping again to cancel it. **Del** removes your latest visible ping.
 
-Install the game and a .NET SDK with .NET Standard 2.1 support. From the repository root, run these PowerShell commands with your game directory.
+<details>
+<summary>Logging a delayed hit</summary>
+
+Press F10 when you notice a delay to log the send queue and hit round-trip timings.
+
+Open `%USERPROFILE%\AppData\LocalLow\TeamSoda\Duckov\CoopLogs` on Windows. The current session is in `latest.log` and the last one is in `previous.log`.
+
+</details>
+
+<details>
+<summary>Building from source</summary>
+
+Install the game and a .NET SDK that supports .NET Standard 2.1. Open PowerShell in the repository root and change the game path below to match your installation.
 
 ```powershell
 $env:DUCKOV_GAME_DIRECTORY = 'C:\Steam\steamapps\common\Escape from Duckov'
-dotnet build EscapeFromDuckovCoopMod.sln -c Release "-p:DUCKOV_MODS_DIRECTORY=$PWD\build\Mods"
+dotnet build EscapeFromDuckovCoopMod.sln -c Release -m:1 "-p:DUCKOV_MODS_DIRECTORY=$PWD\build\Mods"
 ```
 
-The project references assemblies in `Duckov_Data\Managed` and `Shared`. The command copies the mod DLLs, translations and rescue sounds to `build\Mods\联机Mod1`. To assemble a player package, add `packaging/info.ini` and both license files to that folder, then copy `EscapeFromDuckovCoopMod/Assets/*.png` to its `Assets` subfolder.
+Copy `packaging/info.ini` and both license files into `build\Mods\联机Mod1`. Add the PNG files from `EscapeFromDuckovCoopMod/Assets` to the `Assets` folder there.
 
-When reporting an issue, include the game and fork versions, host or client role, and steps to reproduce it. Find the current and previous sessions in `latest.log` and `previous.log` under `%USERPROFILE%\AppData\LocalLow\TeamSoda\Duckov\CoopLogs`.
+</details>
 
-## Credits and license
+Thanks to **Neko17**, **Prototype-alpha** and the friends who helped test this mod. Built with [Harmony](https://github.com/pardeike/Harmony) and [LiteNetLib](https://github.com/RevenantX/LiteNetLib).
 
-Thanks to the original team, **Neko17** for core development, **Prototype-alpha** for features and optimization, and everyone who tested co-op. The project uses [Harmony](https://github.com/pardeike/Harmony) and [LiteNetLib](https://github.com/RevenantX/LiteNetLib).
-
-This fork retains [LICENSE.txt](LICENSE.txt) and [LICENSE_RESTRICTIONS.txt](LICENSE_RESTRICTIONS.txt) from the original project. Please read both before using or distributing the software.
+[License](LICENSE.txt) · [Additional terms](LICENSE_RESTRICTIONS.txt)
