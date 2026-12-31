@@ -981,6 +981,138 @@
       "value": "Reset"
     },
     {
+      "key": "ui.rescue.receiving",
+      "value": "Being revived"
+    },
+    {
+      "key": "ui.rescue.confirming",
+      "value": "Awaiting confirmation"
+    },
+    {
+      "key": "ui.ping.chatTag",
+      "value": "Ping"
+    },
+    {
+      "key": "ui.ping.move",
+      "value": "Go here"
+    },
+    {
+      "key": "ui.ping.danger",
+      "value": "Danger"
+    },
+    {
+      "key": "ui.ping.enemy",
+      "value": "Enemy spotted"
+    },
+    {
+      "key": "ui.ping.item",
+      "value": "Loot here"
+    },
+    {
+      "key": "ui.ping.here",
+      "value": "{0} here"
+    },
+    {
+      "key": "ui.ping.barrel",
+      "value": "Explosive barrel"
+    },
+    {
+      "key": "ui.ping.container",
+      "value": "Container here"
+    },
+    {
+      "key": "ui.ping.exit",
+      "value": "Extract here"
+    },
+    {
+      "key": "ui.ping.rescue",
+      "value": "Need help"
+    },
+    {
+      "key": "ui.ping.received",
+      "value": "Got it"
+    },
+    {
+      "key": "ui.ping.hold",
+      "value": "Hold"
+    },
+    {
+      "key": "ui.ping.wait",
+      "value": "Wait"
+    },
+    {
+      "key": "ui.ping.pass",
+      "value": "No thanks"
+    },
+    {
+      "key": "ui.ping.acknowledged",
+      "value": "Confirmed"
+    },
+    {
+      "key": "ui.ping.facility",
+      "value": "Interactable"
+    },
+    {
+      "key": "ui.ping.door",
+      "value": "Door"
+    },
+    {
+      "key": "ui.ping.entrance",
+      "value": "Cellar entrance"
+    },
+    {
+      "key": "ui.ping.passage",
+      "value": "Area passage"
+    },
+    {
+      "key": "ui.settings.hud.pingTitle",
+      "value": "Smart pings"
+    },
+    {
+      "key": "ui.settings.hud.pingHint",
+      "value": "Tap in the world or on the map to ping. Double-tap for danger. Tap your ping to remove it or press Del to remove your latest ping. On a teammate’s ping, tap to confirm or hold for “Wait” or “No thanks”. Quick reply confirms the latest team ping."
+    },
+    {
+      "key": "ui.settings.hud.enablePings",
+      "value": "Enable smart pings"
+    },
+    {
+      "key": "ui.settings.hud.pingKey",
+      "value": "Ping key (click to cycle)"
+    },
+    {
+      "key": "ui.settings.hud.pingReplyKey",
+      "value": "Quick reply key (click to cycle)"
+    },
+    {
+      "key": "ui.settings.hud.pingKeyOff",
+      "value": "Off"
+    },
+    {
+      "key": "ui.settings.hud.pingSound",
+      "value": "Ping sounds"
+    },
+    {
+      "key": "ui.settings.hud.pingSeconds",
+      "value": "Normal ping duration (s)"
+    },
+    {
+      "key": "ui.settings.hud.dangerPingSeconds",
+      "value": "Danger ping duration (s)"
+    },
+    {
+      "key": "ui.settings.hud.mouseMiddle",
+      "value": "Middle mouse button"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide1",
+      "value": "Mouse side button 1"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide2",
+      "value": "Mouse side button 2"
+    },
+    {
       "key": "ui.settings.nav.hud",
       "value": "HUD"
     },
@@ -1019,6 +1151,14 @@
     {
       "key": "ui.settings.hud.chatHint",
       "value": "Press Enter to read messages even with previews off. The background darkens as you type."
+    },
+    {
+      "key": "ui.settings.hud.chatTimestamps",
+      "value": "Show message timestamps"
+    },
+    {
+      "key": "ui.settings.hud.pingsInChat",
+      "value": "Show pings in chat"
     },
     {
       "key": "ui.settings.hud.preview",

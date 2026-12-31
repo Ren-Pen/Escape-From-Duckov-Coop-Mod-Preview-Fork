@@ -981,6 +981,138 @@
       "value": "リセット"
     },
     {
+      "key": "ui.rescue.receiving",
+      "value": "救助を受けています"
+    },
+    {
+      "key": "ui.rescue.confirming",
+      "value": "救助の確定待ち"
+    },
+    {
+      "key": "ui.ping.chatTag",
+      "value": "ピン"
+    },
+    {
+      "key": "ui.ping.move",
+      "value": "ここへ移動"
+    },
+    {
+      "key": "ui.ping.danger",
+      "value": "危険"
+    },
+    {
+      "key": "ui.ping.enemy",
+      "value": "敵を発見"
+    },
+    {
+      "key": "ui.ping.item",
+      "value": "物資あり"
+    },
+    {
+      "key": "ui.ping.here",
+      "value": "ここに{0}"
+    },
+    {
+      "key": "ui.ping.barrel",
+      "value": "爆発するドラム缶"
+    },
+    {
+      "key": "ui.ping.container",
+      "value": "コンテナあり"
+    },
+    {
+      "key": "ui.ping.exit",
+      "value": "ここから脱出"
+    },
+    {
+      "key": "ui.ping.rescue",
+      "value": "救助が必要"
+    },
+    {
+      "key": "ui.ping.received",
+      "value": "了解"
+    },
+    {
+      "key": "ui.ping.hold",
+      "value": "長押し"
+    },
+    {
+      "key": "ui.ping.wait",
+      "value": "待って"
+    },
+    {
+      "key": "ui.ping.pass",
+      "value": "不要です"
+    },
+    {
+      "key": "ui.ping.acknowledged",
+      "value": "確認済み"
+    },
+    {
+      "key": "ui.ping.facility",
+      "value": "操作できるもの"
+    },
+    {
+      "key": "ui.ping.door",
+      "value": "ドア"
+    },
+    {
+      "key": "ui.ping.entrance",
+      "value": "地下室の入口"
+    },
+    {
+      "key": "ui.ping.passage",
+      "value": "エリア間の通路"
+    },
+    {
+      "key": "ui.settings.hud.pingTitle",
+      "value": "スマートピン"
+    },
+    {
+      "key": "ui.settings.hud.pingHint",
+      "value": "フィールドやマップで1回押すとピンを立て、2回押すと危険を知らせます。自分のピンをもう一度押すと取り消し、Delで自分の直近のピンを削除できます。仲間のピンに合わせて短く押すと「了解」、長押しで「待って」か「不要です」と返答します。クイック返信では仲間の最新のピンに「了解」と返します。"
+    },
+    {
+      "key": "ui.settings.hud.enablePings",
+      "value": "スマートピンを有効にする"
+    },
+    {
+      "key": "ui.settings.hud.pingKey",
+      "value": "ピンのキー（クリックで切り替え）"
+    },
+    {
+      "key": "ui.settings.hud.pingReplyKey",
+      "value": "クイック返信キー（クリックで切り替え）"
+    },
+    {
+      "key": "ui.settings.hud.pingKeyOff",
+      "value": "オフ"
+    },
+    {
+      "key": "ui.settings.hud.pingSound",
+      "value": "ピンの通知音"
+    },
+    {
+      "key": "ui.settings.hud.pingSeconds",
+      "value": "通常ピンの表示時間（秒）"
+    },
+    {
+      "key": "ui.settings.hud.dangerPingSeconds",
+      "value": "危険ピンの表示時間（秒）"
+    },
+    {
+      "key": "ui.settings.hud.mouseMiddle",
+      "value": "マウス中央ボタン"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide1",
+      "value": "マウスサイドボタン 1"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide2",
+      "value": "マウスサイドボタン 2"
+    },
+    {
       "key": "ui.settings.nav.hud",
       "value": "HUD"
     },
@@ -1019,6 +1151,14 @@
     {
       "key": "ui.settings.hud.chatHint",
       "value": "プレビューがオフでも Enter キーでメッセージを確認できます。入力中は背景が少し暗くなります。"
+    },
+    {
+      "key": "ui.settings.hud.chatTimestamps",
+      "value": "メッセージの時刻を表示"
+    },
+    {
+      "key": "ui.settings.hud.pingsInChat",
+      "value": "チャットにピンを表示"
     },
     {
       "key": "ui.settings.hud.preview",

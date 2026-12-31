@@ -981,6 +981,138 @@
       "value": "Сброс"
     },
     {
+      "key": "ui.rescue.receiving",
+      "value": "Вас поднимают"
+    },
+    {
+      "key": "ui.rescue.confirming",
+      "value": "Ожидание подтверждения"
+    },
+    {
+      "key": "ui.ping.chatTag",
+      "value": "Метка"
+    },
+    {
+      "key": "ui.ping.move",
+      "value": "Идём сюда"
+    },
+    {
+      "key": "ui.ping.danger",
+      "value": "Опасность"
+    },
+    {
+      "key": "ui.ping.enemy",
+      "value": "Вижу врага"
+    },
+    {
+      "key": "ui.ping.item",
+      "value": "Здесь припасы"
+    },
+    {
+      "key": "ui.ping.here",
+      "value": "Здесь {0}"
+    },
+    {
+      "key": "ui.ping.barrel",
+      "value": "Взрывоопасная бочка"
+    },
+    {
+      "key": "ui.ping.container",
+      "value": "Здесь контейнер"
+    },
+    {
+      "key": "ui.ping.exit",
+      "value": "Здесь выход"
+    },
+    {
+      "key": "ui.ping.rescue",
+      "value": "Нужна помощь"
+    },
+    {
+      "key": "ui.ping.received",
+      "value": "Принято"
+    },
+    {
+      "key": "ui.ping.hold",
+      "value": "Удерживать"
+    },
+    {
+      "key": "ui.ping.wait",
+      "value": "Подожди"
+    },
+    {
+      "key": "ui.ping.pass",
+      "value": "Не нужно"
+    },
+    {
+      "key": "ui.ping.acknowledged",
+      "value": "Принято"
+    },
+    {
+      "key": "ui.ping.facility",
+      "value": "Объект взаимодействия"
+    },
+    {
+      "key": "ui.ping.door",
+      "value": "Дверь"
+    },
+    {
+      "key": "ui.ping.entrance",
+      "value": "Вход в подвал"
+    },
+    {
+      "key": "ui.ping.passage",
+      "value": "Переход в другую зону"
+    },
+    {
+      "key": "ui.settings.hud.pingTitle",
+      "value": "Умные метки"
+    },
+    {
+      "key": "ui.settings.hud.pingHint",
+      "value": "В игре или на карте нажмите один раз для метки, дважды для предупреждения об опасности. Нажмите на свою метку, чтобы убрать её, или Del, чтобы удалить последнюю свою метку. На метке союзника нажмите для подтверждения или удерживайте для ответа «Подожди» или «Не нужно». Быстрый ответ подтверждает последнюю метку союзника."
+    },
+    {
+      "key": "ui.settings.hud.enablePings",
+      "value": "Включить умные метки"
+    },
+    {
+      "key": "ui.settings.hud.pingKey",
+      "value": "Клавиша метки (нажмите для смены)"
+    },
+    {
+      "key": "ui.settings.hud.pingReplyKey",
+      "value": "Быстрый ответ (нажмите для смены)"
+    },
+    {
+      "key": "ui.settings.hud.pingKeyOff",
+      "value": "Выкл."
+    },
+    {
+      "key": "ui.settings.hud.pingSound",
+      "value": "Звуки меток"
+    },
+    {
+      "key": "ui.settings.hud.pingSeconds",
+      "value": "Время обычной метки (с)"
+    },
+    {
+      "key": "ui.settings.hud.dangerPingSeconds",
+      "value": "Время метки опасности (с)"
+    },
+    {
+      "key": "ui.settings.hud.mouseMiddle",
+      "value": "Средняя кнопка мыши"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide1",
+      "value": "Боковая кнопка мыши 1"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide2",
+      "value": "Боковая кнопка мыши 2"
+    },
+    {
       "key": "ui.settings.nav.hud",
       "value": "HUD"
     },
@@ -1019,6 +1151,14 @@
     {
       "key": "ui.settings.hud.chatHint",
       "value": "Даже без предпросмотра можно открыть чат клавишей Enter. При вводе текста фон слегка темнеет."
+    },
+    {
+      "key": "ui.settings.hud.chatTimestamps",
+      "value": "Показывать время сообщений"
+    },
+    {
+      "key": "ui.settings.hud.pingsInChat",
+      "value": "Показывать метки в чате"
     },
     {
       "key": "ui.settings.hud.preview",

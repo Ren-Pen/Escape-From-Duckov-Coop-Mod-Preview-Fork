@@ -981,6 +981,138 @@
       "value": "Zurücksetzen"
     },
     {
+      "key": "ui.rescue.receiving",
+      "value": "Du wirst wiederbelebt"
+    },
+    {
+      "key": "ui.rescue.confirming",
+      "value": "Warte auf Bestätigung"
+    },
+    {
+      "key": "ui.ping.chatTag",
+      "value": "Ping"
+    },
+    {
+      "key": "ui.ping.move",
+      "value": "Hierhin"
+    },
+    {
+      "key": "ui.ping.danger",
+      "value": "Gefahr"
+    },
+    {
+      "key": "ui.ping.enemy",
+      "value": "Feind gesichtet"
+    },
+    {
+      "key": "ui.ping.item",
+      "value": "Beute hier"
+    },
+    {
+      "key": "ui.ping.here",
+      "value": "Hier ist {0}"
+    },
+    {
+      "key": "ui.ping.barrel",
+      "value": "Explosives Fass"
+    },
+    {
+      "key": "ui.ping.container",
+      "value": "Behälter hier"
+    },
+    {
+      "key": "ui.ping.exit",
+      "value": "Hier evakuieren"
+    },
+    {
+      "key": "ui.ping.rescue",
+      "value": "Hilfe nötig"
+    },
+    {
+      "key": "ui.ping.received",
+      "value": "Verstanden"
+    },
+    {
+      "key": "ui.ping.hold",
+      "value": "Halten"
+    },
+    {
+      "key": "ui.ping.wait",
+      "value": "Warten"
+    },
+    {
+      "key": "ui.ping.pass",
+      "value": "Nein, danke"
+    },
+    {
+      "key": "ui.ping.acknowledged",
+      "value": "Bestätigt"
+    },
+    {
+      "key": "ui.ping.facility",
+      "value": "Interaktives Objekt"
+    },
+    {
+      "key": "ui.ping.door",
+      "value": "Tür"
+    },
+    {
+      "key": "ui.ping.entrance",
+      "value": "Kellereingang"
+    },
+    {
+      "key": "ui.ping.passage",
+      "value": "Gebietsübergang"
+    },
+    {
+      "key": "ui.settings.hud.pingTitle",
+      "value": "Intelligente Pings"
+    },
+    {
+      "key": "ui.settings.hud.pingHint",
+      "value": "Im Spiel oder auf der Karte einmal drücken, um zu markieren, zweimal für Gefahr. Eigenen Ping erneut auswählen oder mit Entf den letzten eigenen Ping entfernen. Bei Team-Pings kurz zum Bestätigen drücken, für „Warten“ oder „Nein, danke“ halten. Die Schnellantwort bestätigt den letzten Team-Ping."
+    },
+    {
+      "key": "ui.settings.hud.enablePings",
+      "value": "Intelligente Pings aktivieren"
+    },
+    {
+      "key": "ui.settings.hud.pingKey",
+      "value": "Ping-Taste (zum Wechseln klicken)"
+    },
+    {
+      "key": "ui.settings.hud.pingReplyKey",
+      "value": "Schnellantwort (zum Wechseln klicken)"
+    },
+    {
+      "key": "ui.settings.hud.pingKeyOff",
+      "value": "Aus"
+    },
+    {
+      "key": "ui.settings.hud.pingSound",
+      "value": "Ping-Töne"
+    },
+    {
+      "key": "ui.settings.hud.pingSeconds",
+      "value": "Dauer normaler Pings (s)"
+    },
+    {
+      "key": "ui.settings.hud.dangerPingSeconds",
+      "value": "Dauer von Gefahrenpings (s)"
+    },
+    {
+      "key": "ui.settings.hud.mouseMiddle",
+      "value": "Mittlere Maustaste"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide1",
+      "value": "Mausseitentaste 1"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide2",
+      "value": "Mausseitentaste 2"
+    },
+    {
       "key": "ui.settings.nav.hud",
       "value": "HUD"
     },
@@ -1019,6 +1151,14 @@
     {
       "key": "ui.settings.hud.chatHint",
       "value": "Auch ohne Vorschau öffnet die Eingabetaste den Chat. Beim Tippen wird der Hintergrund dunkler."
+    },
+    {
+      "key": "ui.settings.hud.chatTimestamps",
+      "value": "Zeitstempel anzeigen"
+    },
+    {
+      "key": "ui.settings.hud.pingsInChat",
+      "value": "Pings im Chat anzeigen"
     },
     {
       "key": "ui.settings.hud.preview",

@@ -112,14 +112,19 @@ internal static partial class RescueSession
         {
             case Begin:
             case Drag:
+                // A request can arrive just before HostTick. Apply expiry
+                // first so a late Begin uses the full revival duration.
+                if (state.Phase == Down && state.Remaining <= 0)
+                {
+                    Expire(p);
+                    state = p.State;
+                }
                 if (!string.IsNullOrEmpty(state.Helper) || !Near(sender, state.Target, 2.25f) ||
                     request.Action == Drag && state.Phase != Down) return;
                 foreach (var other in Players.Values)
                     if (other.State.Helper == sender) return;
                 state.Helper = sender;
                 state.Dragging = request.Action == Drag;
-                p.Started = Time.unscaledTime;
-                p.Finished = false;
                 break;
             case Cancel when !state.Dragging && state.Helper == sender:
             case Release when state.Dragging && state.Helper == sender:
@@ -218,10 +223,22 @@ internal static partial class RescueSession
         if (!Net.IsServer) { Reset(); return; }
         var id = Net.GetPlayerId(peer);
         if (!Players.TryGetValue(id, out var p) || string.IsNullOrEmpty(p.ReconnectKey)) return;
+        // Resume the frozen clock before clearing the helper. A disconnected
+        // patient still bleeds out, including while waiting to reconnect.
+        if (p.Aiding) p.Deadline = Time.unscaledTime + p.Remaining;
         Forget(id);
         p.State.Helper = null;
         p.State.Dragging = false;
         DisconnectedPlayers[p.ReconnectKey] = p;
+        foreach (var patient in Players.Values)
+        {
+            if (patient.State.Helper != id) continue;
+            var state = patient.State;
+            state.Remaining = patient.Remaining;
+            state.Helper = null;
+            state.Dragging = false;
+            Publish(state);
+        }
         CoopTool.SendRpc(new RescueRpc { Action = Leave, Round = _round, Target = id });
     }
 

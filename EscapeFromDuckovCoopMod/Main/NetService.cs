@@ -244,6 +244,7 @@ public class NetService : MonoBehaviour, ICoopNetworkListener, IModNetworkServic
         if (IsServer || connectedPeer == peer) RaidItemRecovery.Disconnected();
         SharedHomeCompatibility.PeerDisconnected(peer);
         EnemyMapSync.PeerDisconnected(peer);
+        SquadPings.PeerDisconnected(this, peer);
         SleepSync.PeerDisconnected(peer);
         SharedHomeTransfer.PeerDisconnected(peer);
         TeleporterTravel.PeerDisconnected(peer);
@@ -579,6 +580,7 @@ public class NetService : MonoBehaviour, ICoopNetworkListener, IModNetworkServic
         COOPManager.Buff?.Reset();
         HealthM.Instance?.ResetDeathReports();
         RescueSession.Reset();
+        SquadPings.Reset();
         KazooSync.Reset();
         if (netManager != null && netManager.IsRunning)
         {

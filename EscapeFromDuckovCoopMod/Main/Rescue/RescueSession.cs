@@ -16,7 +16,11 @@ internal static partial class RescueSession
         internal bool Finished;
         internal RescueInteraction Prompt;
         internal bool Downed => State.Phase is Down or Body;
-        internal float Remaining => State.Phase == Down ? Mathf.Max(0, Deadline - Time.unscaledTime) : 0;
+        internal bool Aiding => Downed && !State.Dragging && !string.IsNullOrEmpty(State.Helper);
+        // A Begin snapshot carries the host's remaining bleed-out time. Keep
+        // that exact value for the patient, the floating marker and the squad.
+        internal float Remaining => State.Phase != Down ? 0 :
+            Aiding ? State.Remaining : Mathf.Max(0, Deadline - Time.unscaledTime);
     }
 
     private static readonly Dictionary<string, Patient> Players = new();
@@ -136,6 +140,10 @@ internal static partial class RescueSession
         if (LocalDown && !LocalExpired && Input.GetKeyDown(KeyCode.C) &&
             MModUI.Instance?.IsChatTyping() != true) GiveUp();
 
+        var receivingAid = _local.Aiding;
+        var duration = AidSeconds(LocalExpired);
+        var elapsed = receivingAid ? Mathf.Clamp(Time.unscaledTime - _local.Started, 0f, duration) : 0f;
+        RescueFeedback.Aid(receivingAid, elapsed / duration, duration - elapsed);
         RescueFeedback.Local(LocalDown, LocalExpired, _awaitingFall ? Seconds : _local.Remaining);
         RescueMotion.UpdateLocal(main, LocalDown, LocalExpired, _local.State.Dragging ? Actor(_local.State.Helper) : null);
         foreach (var pair in Players)
@@ -199,10 +207,20 @@ internal static partial class RescueSession
         var id = state.Target;
         var p = Register(id);
         var previous = p.State;
+        bool wasAiding = p.Aiding;
         bool local = id == Self;
         if (local) _local = p;
         p.State = state;
         p.Deadline = Time.unscaledTime + state.Remaining;
+        // Start once on the reliable Begin snapshot. Replays and extending
+        // an interaction from Down to Body must preserve elapsed time.
+        if (p.Aiding && (!wasAiding || previous.Helper != state.Helper || previous.Life != state.Life))
+        {
+            p.Started = Time.unscaledTime;
+            p.Finished = false;
+        }
+        if (wasAiding != p.Aiding)
+            CoopSessionLog.Write("Rescue", $"aid={(p.Aiding ? "begin" : state.Phase == Standing ? "complete" : "stop")} local={local} life={state.Life} phase={state.Phase} remaining={state.Remaining:F2}");
         if (state.Phase != previous.Phase || state.Dragging != previous.Dragging)
         {
             if (state.Phase == Body && p.Prompt && p.Prompt.Interacting && !previous.Dragging)

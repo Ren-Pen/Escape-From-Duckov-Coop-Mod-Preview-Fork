@@ -10,8 +10,12 @@ internal static class RescueFeedback
     private static readonly Dictionary<string, RescueDial> Markers = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<(RectTransform row, CanvasGroup fade, float time)> Notices = new();
     private static readonly Color Panel = new Color32(15, 22, 28, 205);
+    private static readonly Color ReviveColor = new Color32(106, 231, 180, 255);
     private static Canvas _canvas;
     private static RescueDial _dial;
+    private static RectTransform _aidPanel, _aidFill;
+    private static TMP_Text _aidTitle, _aidTime;
+    private static int _aidTenths = -1;
     private static bool Chinese => CoopLocalization.GetCurrentLanguage() == "zh-CN";
 
     private static Canvas Overlay()
@@ -32,11 +36,55 @@ internal static class RescueFeedback
         return _canvas;
     }
 
+    // Separate from BleedOut so a player being revived while spectating can see it too.
+    internal static void Aid(bool active, float fraction, float remainingSeconds)
+    {
+        if (!active)
+        {
+            if (_aidPanel && _aidPanel.gameObject.activeSelf) _aidPanel.gameObject.SetActive(false);
+            _aidTenths = -1;
+            return;
+        }
+
+        if (!_aidPanel)
+        {
+            _aidPanel = Box("RescueProgress", Overlay().transform, new Vector2(304, 60), Vector2.zero, Panel);
+            _aidPanel.anchorMin = _aidPanel.anchorMax = new Vector2(.5f, 0);
+            _aidPanel.anchoredPosition = new Vector2(0, 326);
+            var header = Rect("Header", _aidPanel, new Vector2(276, 28), new Vector2(0, 7));
+            _aidTitle = Label(header, string.Empty, 19, Color.white, 192, -42);
+            _aidTitle.alignment = TextAlignmentOptions.MidlineLeft;
+            _aidTitle.enableAutoSizing = true;
+            _aidTitle.fontSizeMin = 15;
+            _aidTitle.fontSizeMax = 19;
+            _aidTitle.overflowMode = TextOverflowModes.Ellipsis;
+            _aidTime = Label(header, string.Empty, 18, ReviveColor, 80, 98);
+            _aidTime.alignment = TextAlignmentOptions.MidlineRight;
+            var track = Box("Track", _aidPanel, new Vector2(276, 8), new Vector2(0, -14), new Color32(56, 77, 79, 255));
+            _aidFill = Box("Fill", track, Vector2.zero, Vector2.zero, ReviveColor);
+            _aidFill.anchorMin = Vector2.zero;
+            _aidTenths = -1;
+        }
+        if (!_aidPanel.gameObject.activeSelf) _aidPanel.gameObject.SetActive(true);
+        _aidFill.anchorMax = new Vector2(Mathf.Clamp01(fraction), 1);
+        var tenths = Mathf.CeilToInt(Mathf.Max(0, remainingSeconds) * 10);
+        if (tenths == _aidTenths) return;
+        if (_aidTenths <= 0 || tenths == 0)
+        {
+            // Let longer translations use the timer's space while awaiting the host.
+            _aidTitle.rectTransform.offsetMax = new Vector2(tenths == 0 ? 138 : 54, 14);
+            _aidTitle.text = CoopLocalization.Get(tenths == 0 ? "ui.rescue.confirming" : "ui.rescue.receiving");
+        }
+        _aidTime.text = tenths == 0 ? string.Empty : (tenths * .1f).ToString("0.0") + (Chinese ? " 秒" : " s");
+        _aidTenths = tenths;
+    }
+
     internal static void Local(bool down, bool expired, float remainingSeconds)
     {
         if (Notices.Count > 0) UpdateNotices();
         RescueAudio.FollowListener();
-        RescueImpact.Critical(_canvas, down && !expired ? remainingSeconds : 0);
+        var receivingAid = _aidPanel && _aidPanel.gameObject.activeSelf;
+        RescueImpact.Critical(_canvas, down && !expired && !receivingAid ? remainingSeconds : 0);
         if (!down || expired)
         {
             if (_dial && _dial.gameObject.activeSelf) _dial.gameObject.SetActive(false);
@@ -93,7 +141,7 @@ internal static class RescueFeedback
         var (message, tint) = kind switch
         {
             "down" => (Chinese ? "队友倒地" : "Downed", RescueDial.Amber),
-            "revived" => (Chinese ? "队友获救" : "Revived", (Color)new Color32(106, 231, 180, 255)),
+            "revived" => (Chinese ? "队友获救" : "Revived", ReviveColor),
             "expired" => (Chinese ? "死亡 · 可救" : "Can revive", RescueDial.Critical),
             _ => (Chinese ? "队友阵亡" : "Died", RescueDial.Critical)
         };
@@ -167,6 +215,9 @@ internal static class RescueFeedback
         }
         _canvas = null;
         _dial = null;
+        _aidPanel = _aidFill = null;
+        _aidTitle = _aidTime = null;
+        _aidTenths = -1;
         Markers.Clear();
         Notices.Clear();
     }

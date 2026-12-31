@@ -981,6 +981,138 @@
       "value": "重置"
     },
     {
+      "key": "ui.rescue.receiving",
+      "value": "正在被救援"
+    },
+    {
+      "key": "ui.rescue.confirming",
+      "value": "等待救援确认"
+    },
+    {
+      "key": "ui.ping.chatTag",
+      "value": "标记"
+    },
+    {
+      "key": "ui.ping.move",
+      "value": "前往这里"
+    },
+    {
+      "key": "ui.ping.danger",
+      "value": "危险"
+    },
+    {
+      "key": "ui.ping.enemy",
+      "value": "发现敌人"
+    },
+    {
+      "key": "ui.ping.item",
+      "value": "这里有物资"
+    },
+    {
+      "key": "ui.ping.here",
+      "value": "这里有{0}"
+    },
+    {
+      "key": "ui.ping.barrel",
+      "value": "易爆油桶"
+    },
+    {
+      "key": "ui.ping.container",
+      "value": "这里有容器"
+    },
+    {
+      "key": "ui.ping.exit",
+      "value": "从这里撤离"
+    },
+    {
+      "key": "ui.ping.rescue",
+      "value": "需要救援"
+    },
+    {
+      "key": "ui.ping.received",
+      "value": "收到"
+    },
+    {
+      "key": "ui.ping.hold",
+      "value": "长按"
+    },
+    {
+      "key": "ui.ping.wait",
+      "value": "先等等"
+    },
+    {
+      "key": "ui.ping.pass",
+      "value": "不需要"
+    },
+    {
+      "key": "ui.ping.acknowledged",
+      "value": "已收到"
+    },
+    {
+      "key": "ui.ping.facility",
+      "value": "可交互物"
+    },
+    {
+      "key": "ui.ping.door",
+      "value": "门"
+    },
+    {
+      "key": "ui.ping.entrance",
+      "value": "地窖入口"
+    },
+    {
+      "key": "ui.ping.passage",
+      "value": "区域通道"
+    },
+    {
+      "key": "ui.settings.hud.pingTitle",
+      "value": "智能标记"
+    },
+    {
+      "key": "ui.settings.hud.pingHint",
+      "value": "在场景或大地图上单按标记，双按警示危险。对准自己的标记再按可撤销，Del 删除自己最新的标记。对准队友的标记短按回复“收到”，长按回复“先等等”或“不需要”。快捷回复键可直接确认队友最新的标记。"
+    },
+    {
+      "key": "ui.settings.hud.enablePings",
+      "value": "启用智能标记"
+    },
+    {
+      "key": "ui.settings.hud.pingKey",
+      "value": "标记按键（点击切换）"
+    },
+    {
+      "key": "ui.settings.hud.pingReplyKey",
+      "value": "快捷回复键（点击切换）"
+    },
+    {
+      "key": "ui.settings.hud.pingKeyOff",
+      "value": "关闭"
+    },
+    {
+      "key": "ui.settings.hud.pingSound",
+      "value": "标记提示音"
+    },
+    {
+      "key": "ui.settings.hud.pingSeconds",
+      "value": "普通标记时长（秒）"
+    },
+    {
+      "key": "ui.settings.hud.dangerPingSeconds",
+      "value": "危险标记时长（秒）"
+    },
+    {
+      "key": "ui.settings.hud.mouseMiddle",
+      "value": "鼠标中键"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide1",
+      "value": "鼠标侧键 1"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide2",
+      "value": "鼠标侧键 2"
+    },
+    {
       "key": "ui.settings.nav.hud",
       "value": "HUD"
     },
@@ -1019,6 +1151,14 @@
     {
       "key": "ui.settings.hud.chatHint",
       "value": "关闭预览后仍可按回车查看消息。输入时背景会稍微加深。"
+    },
+    {
+      "key": "ui.settings.hud.chatTimestamps",
+      "value": "显示消息时间"
+    },
+    {
+      "key": "ui.settings.hud.pingsInChat",
+      "value": "在聊天中显示标记"
     },
     {
       "key": "ui.settings.hud.preview",

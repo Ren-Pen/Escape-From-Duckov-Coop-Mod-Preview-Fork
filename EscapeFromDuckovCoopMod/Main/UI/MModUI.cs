@@ -35,6 +35,10 @@ public partial class MModUI : MonoBehaviour
 {
     public static MModUI Instance;
 
+    internal bool BlocksPing => _chatEditing || _roomExit || _backups || _shortcutGuide ||
+        _modeSelection && _modeSelection.IsOpen || _aiSettingsUI && _aiSettingsUI.IsSettingsVisible ||
+        showUI && _components?.MainPanel && _components.MainPanel.activeInHierarchy;
+
     // UI 组件引用 - 使用组件容器
     private Canvas _canvas;
     private Image _menuShade;
@@ -55,7 +59,7 @@ public partial class MModUI : MonoBehaviour
     public KeyCode toggleUIKey = KeyCode.Equals;  // = 键
     public readonly KeyCode readyKey = KeyCode.J;
 
-    private readonly List<(string sender, string content)> _chatHistory = new();
+    private readonly List<ChatEntry> _chatHistory = new();
     private const int ChatHistoryLimit = 50;
     private LayoutElement _chatHistoryLayout;
     private Image _chatBackdrop;
@@ -461,9 +465,6 @@ public partial class MModUI : MonoBehaviour
         if (!string.IsNullOrEmpty(draft))
             _components.ChatInput.SetTextWithoutNotify(draft);
         if (_chatEditing) FocusChatInput();
-
-        foreach (var message in _chatHistory)
-            AppendChatEntry(message.sender, message.content);
 
         UpdateModeDisplay();
         UpdateConnectionStatus();
@@ -1102,6 +1103,8 @@ public partial class MModUI : MonoBehaviour
         _components.ChatInput = inputField;
         _chatGroup = _components.ChatPanel.AddComponent<CanvasGroup>();
         SetChatInteraction(false);
+        foreach (var entry in _chatHistory) AppendChatEntry(entry);
+        RefreshChatHistory();
     }
 
     private void SetChatHistoryMode(bool editing)
@@ -1989,26 +1992,102 @@ public partial class MModUI : MonoBehaviour
 
     #region Chat
 
-    internal void OnChatMessageReceived(string senderName, string content)
+    private sealed class ChatEntry
     {
-        if (string.IsNullOrEmpty(content))
-            return;
-
-        ShowChatTemporarily();
-
-        _chatHistory.Add((senderName ?? string.Empty, content));
-        while (_chatHistory.Count > ChatHistoryLimit)
-            _chatHistory.RemoveAt(0);
-
-        AppendChatEntry(senderName, content);
+        // Both timestamps and distances describe receipt, even if the canvas
+        // is later rebuilt or a previously hidden column is turned back on.
+        internal readonly string Clock = DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        internal readonly float ReceivedAt = Time.unscaledTime;
+        internal string Sender, Content;
+        internal SquadPingRpc? Ping;
+        internal GameObject Row, Timestamp;
+        internal TMP_Text Body;
     }
 
-    private void AppendChatEntry(string senderName, string content)
+    internal void OnChatMessageReceived(string senderName, string content)
+    {
+        if (string.IsNullOrEmpty(content)) return;
+        AddChatEntry(new ChatEntry { Sender = senderName, Content = content });
+    }
+
+    internal void OnPingReceived(PingMark mark)
+    {
+        if (!CoopAISettings.ActiveGeneral.ShowPingsInChat) return;
+        var ping = mark.Message;
+        var text = PingItemStyle.Title(ping.Kind, ping.ItemLevel, mark.Label);
+        var main = CharacterMainControl.Main;
+        if (main)
+            text += "  ·  " + Mathf.RoundToInt(Vector3.Distance(main.transform.position, ping.Position)) + " m";
+
+        // A double tap upgrades the original ping. Urgent targets get a
+        // fresh id, but retain the exact same position on the second tap.
+        if (ping.Kind == PingKind.Danger)
+        {
+            for (int i = _chatHistory.Count - 1; i >= 0; i--)
+            {
+                var previous = _chatHistory[i];
+                if (mark.Created - previous.ReceivedAt > 1f) break;
+                if (previous.Ping is not { } old || old.Owner != ping.Owner || old.Scene != ping.Scene) continue;
+                if (old.Position != ping.Position || old.Kind == PingKind.Danger ||
+                    old.Id != ping.Id && !old.Urgent) break;
+                previous.Ping = ping;
+                previous.Content = text;
+                UpdateChatBody(previous);
+                ShowChatTemporarily();
+                return;
+            }
+        }
+        AddChatEntry(new ChatEntry { Sender = mark.Name, Content = text, Ping = ping });
+    }
+
+    private void AddChatEntry(ChatEntry entry)
+    {
+        ShowChatTemporarily();
+        _chatHistory.Add(entry);
+        if (_chatHistory.Count > ChatHistoryLimit)
+        {
+            // Let pings use spare space, but keep the most recent half of
+            // the history available for typed messages in a busy squad.
+            int index = 0;
+            if (!_chatHistory[0].Ping.HasValue && _chatHistory.Count(e => e.Ping.HasValue) > ChatHistoryLimit / 2)
+                index = _chatHistory.FindIndex(e => e.Ping.HasValue);
+            var oldest = _chatHistory[index].Row;
+            _chatHistory.RemoveAt(index);
+            // Destroy is deferred. Multiple arrivals in one frame must
+            // retire different rows, even if some are currently hidden.
+            if (oldest)
+            {
+                oldest.SetActive(false);
+                Destroy(oldest);
+            }
+        }
+
+        AppendChatEntry(entry);
+        if (entry.Row && isActiveAndEnabled) StartCoroutine(LateScrollToBottom());
+    }
+
+    internal void RefreshChatHistory()
+    {
+        if (!_chatBackdrop) return;
+        var settings = CoopAISettings.ActiveGeneral;
+        bool any = false;
+        foreach (var entry in _chatHistory)
+        {
+            if (!entry.Row) continue;
+            bool visible = !entry.Ping.HasValue || settings.ShowPingsInChat;
+            entry.Timestamp.SetActive(settings.ShowChatTimestamps);
+            entry.Row.SetActive(visible);
+            any |= visible;
+        }
+        _chatBackdrop.enabled = any;
+    }
+
+    private void AppendChatEntry(ChatEntry entry)
     {
         if (_components?.ChatContent == null)
             return;
 
-        var line = new GameObject("ChatLine");
+        var line = entry.Row = new GameObject("ChatLine", typeof(RectTransform));
         line.transform.SetParent(_components.ChatContent, false);
         _chatBackdrop.enabled = true;
         var layout = line.AddComponent<HorizontalLayoutGroup>();
@@ -2019,7 +2098,18 @@ public partial class MModUI : MonoBehaviour
         layout.childForceExpandWidth = false;
         layout.childAlignment = TextAnchor.UpperLeft;
 
-        var nameText = CreateText("Sender", line.transform, string.IsNullOrWhiteSpace(senderName) ? CoopLocalization.Get("ui.chat.unknown") : senderName, 16, MModUITheme.Dark.Primary, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+        var time = CreateText("Timestamp", line.transform, entry.Clock, 14, MModUITheme.Dark.Hint, TextAlignmentOptions.TopLeft);
+        time.enableWordWrapping = false;
+        time.enableAutoSizing = true;
+        time.fontSizeMin = 11;
+        time.fontSizeMax = 14;
+        var clockLayout = time.GetComponent<LayoutElement>();
+        clockLayout.preferredWidth = 68f;
+        clockLayout.flexibleWidth = 0;
+        entry.Timestamp = time.gameObject;
+        entry.Timestamp.SetActive(CoopAISettings.ActiveGeneral.ShowChatTimestamps);
+
+        var nameText = CreateText("Sender", line.transform, string.IsNullOrWhiteSpace(entry.Sender) ? CoopLocalization.Get("ui.chat.unknown") : entry.Sender, 16, MModUITheme.Dark.Primary, TextAlignmentOptions.TopLeft, FontStyles.Bold);
         nameText.richText = false;
         nameText.enableWordWrapping = false;
         nameText.overflowMode = TextOverflowModes.Ellipsis;
@@ -2027,18 +2117,23 @@ public partial class MModUI : MonoBehaviour
         nameLayout.preferredWidth = 132f;
         nameLayout.flexibleWidth = 0;
 
-        var contentText = CreateText("Content", line.transform, content, 16, MModUITheme.Dark.Text, TextAlignmentOptions.TopLeft);
+        var contentText = entry.Body = CreateText("Content", line.transform, "", 16, MModUITheme.Dark.Text, TextAlignmentOptions.TopLeft);
         contentText.richText = false;
         contentText.overflowMode = TextOverflowModes.Overflow;
         contentText.GetComponent<LayoutElement>().preferredWidth = 0f;
 
-        if (_components.ChatContent.childCount > ChatHistoryLimit)
-        {
-            var oldest = _components.ChatContent.GetChild(0);
-            Destroy(oldest.gameObject);
-        }
+        UpdateChatBody(entry);
+    }
 
-        StartCoroutine(LateScrollToBottom());
+    private static void UpdateChatBody(ChatEntry entry)
+    {
+        if (!entry.Body) return;
+        if (entry.Ping is { } ping)
+        {
+            entry.Body.color = ping.Urgent ? new Color32(255, 149, 135, 255) : new Color32(255, 219, 141, 255);
+            entry.Body.text = "[" + CoopLocalization.Get("ui.ping.chatTag") + "] " + entry.Content;
+        }
+        else entry.Body.text = entry.Content;
     }
 
     private IEnumerator LateScrollToBottom()

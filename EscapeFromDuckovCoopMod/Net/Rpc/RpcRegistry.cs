@@ -40,6 +40,7 @@ public static class RpcRegistry
         Register<PlayerBuffBroadcastRpc>(RPCHealth.HandlePlayerBuffBroadcast);
         Register<ChatSendRequestRpc>(RPCChat.HandleChatSend);
         Register<ChatMessageRpc>(RPCChat.HandleChatMessage);
+        Register<SquadPingRpc>(SquadPings.Handle);
         Register<AudioEventRpc>(RPCAudio.HandleAudioEvent);
         Register<FootstepRpc>(FootstepSync.Handle);
         Register<KazooStateRpc>(KazooSync.Handle);
@@ -152,11 +153,11 @@ public static class RpcRegistry
             return false;
 
         if (context.IsServer && op != Op.SHARED_HOME && !SharedHomeCompatibility.Allows(context.Sender)) return true;
-        // Optional map packets must not interrupt the receive loop, including
+        // Optional map and ping packets must not interrupt the receive loop, including
         // on direct connections where there is no Steam packet exception guard.
-        if (op == Op.AI_MAP_PAGE || op == Op.AI_MAP_REQUEST)
+        if (op is Op.AI_MAP_PAGE or Op.AI_MAP_REQUEST or Op.SQUAD_PING)
         {
-            if (context.IsServer != (op == Op.AI_MAP_REQUEST)) return true;
+            if (op != Op.SQUAD_PING && context.IsServer != (op == Op.AI_MAP_REQUEST)) return true;
             try { descriptor.Invoker(context, reader); }
             catch (Exception ex) when (ex is System.IO.InvalidDataException or ArgumentException or IndexOutOfRangeException)
             {

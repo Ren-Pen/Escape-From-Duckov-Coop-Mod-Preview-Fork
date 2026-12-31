@@ -39,11 +39,16 @@ public class ModBehaviour : Duckov.Modding.ModBehaviour
         EnemyMapSync.Tick();
     }
 
-    private void LateUpdate() => SleepSync.LateUpdate();
+    private void LateUpdate()
+    {
+        SleepSync.LateUpdate();
+        SquadPings.Tick();
+    }
 
     private void OnDisable()
     {
         SleepSync.Reset();
+        SquadPings.Reset();
         KillFeedCompatibility.Uninstall();
         PlayerMapCompatibility.Uninstall();
         EnemyMapSync.Reset();

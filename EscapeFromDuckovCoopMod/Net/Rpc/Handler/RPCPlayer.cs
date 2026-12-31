@@ -111,6 +111,8 @@ namespace EscapeFromDuckovCoopMod
             if (!service.playerStatuses.TryGetValue(peer, out var st))
                 st = service.playerStatuses[peer] = new PlayerStatus();
 
+            if (st.IsInGame && (!message.Player.IsInGame || st.SceneId != message.Player.SceneId))
+                SquadPings.LeaveScene(service, peer);
             st.EndPoint = playerId;
 
             var resolvedName = message.Player.PlayerName;

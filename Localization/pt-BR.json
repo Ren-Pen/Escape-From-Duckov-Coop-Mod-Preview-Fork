@@ -981,6 +981,138 @@
       "value": "Redefinir"
     },
     {
+      "key": "ui.rescue.receiving",
+      "value": "Recebendo socorro"
+    },
+    {
+      "key": "ui.rescue.confirming",
+      "value": "Aguardando confirmação"
+    },
+    {
+      "key": "ui.ping.chatTag",
+      "value": "Marcação"
+    },
+    {
+      "key": "ui.ping.move",
+      "value": "Vamos para cá"
+    },
+    {
+      "key": "ui.ping.danger",
+      "value": "Perigo"
+    },
+    {
+      "key": "ui.ping.enemy",
+      "value": "Inimigo à vista"
+    },
+    {
+      "key": "ui.ping.item",
+      "value": "Itens aqui"
+    },
+    {
+      "key": "ui.ping.here",
+      "value": "{0} aqui"
+    },
+    {
+      "key": "ui.ping.barrel",
+      "value": "Barril explosivo"
+    },
+    {
+      "key": "ui.ping.container",
+      "value": "Recipiente aqui"
+    },
+    {
+      "key": "ui.ping.exit",
+      "value": "Extrair por aqui"
+    },
+    {
+      "key": "ui.ping.rescue",
+      "value": "Preciso de ajuda"
+    },
+    {
+      "key": "ui.ping.received",
+      "value": "Entendido"
+    },
+    {
+      "key": "ui.ping.hold",
+      "value": "Segurar"
+    },
+    {
+      "key": "ui.ping.wait",
+      "value": "Espere"
+    },
+    {
+      "key": "ui.ping.pass",
+      "value": "Não preciso"
+    },
+    {
+      "key": "ui.ping.acknowledged",
+      "value": "Confirmado"
+    },
+    {
+      "key": "ui.ping.facility",
+      "value": "Objeto interativo"
+    },
+    {
+      "key": "ui.ping.door",
+      "value": "Porta"
+    },
+    {
+      "key": "ui.ping.entrance",
+      "value": "Entrada do porão"
+    },
+    {
+      "key": "ui.ping.passage",
+      "value": "Passagem entre áreas"
+    },
+    {
+      "key": "ui.settings.hud.pingTitle",
+      "value": "Marcações inteligentes"
+    },
+    {
+      "key": "ui.settings.hud.pingHint",
+      "value": "No cenário ou no mapa, toque para marcar ou toque duas vezes para indicar perigo. Toque na sua marcação para removê-la ou use Del para remover a última. Na marcação de um aliado, toque para confirmar ou segure para responder “Espere” ou “Não preciso”. A resposta rápida confirma a última marcação de um aliado."
+    },
+    {
+      "key": "ui.settings.hud.enablePings",
+      "value": "Ativar marcações inteligentes"
+    },
+    {
+      "key": "ui.settings.hud.pingKey",
+      "value": "Tecla de marcação (clique para trocar)"
+    },
+    {
+      "key": "ui.settings.hud.pingReplyKey",
+      "value": "Resposta rápida (clique para trocar)"
+    },
+    {
+      "key": "ui.settings.hud.pingKeyOff",
+      "value": "Desativada"
+    },
+    {
+      "key": "ui.settings.hud.pingSound",
+      "value": "Sons de marcação"
+    },
+    {
+      "key": "ui.settings.hud.pingSeconds",
+      "value": "Duração da marcação comum (s)"
+    },
+    {
+      "key": "ui.settings.hud.dangerPingSeconds",
+      "value": "Duração do aviso de perigo (s)"
+    },
+    {
+      "key": "ui.settings.hud.mouseMiddle",
+      "value": "Botão central do mouse"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide1",
+      "value": "Botão lateral 1 do mouse"
+    },
+    {
+      "key": "ui.settings.hud.mouseSide2",
+      "value": "Botão lateral 2 do mouse"
+    },
+    {
       "key": "ui.settings.nav.hud",
       "value": "HUD"
     },
@@ -1019,6 +1151,14 @@
     {
       "key": "ui.settings.hud.chatHint",
       "value": "Mesmo sem prévias, pressione Enter para ler as mensagens. O fundo escurece um pouco ao digitar."
+    },
+    {
+      "key": "ui.settings.hud.chatTimestamps",
+      "value": "Mostrar horário das mensagens"
+    },
+    {
+      "key": "ui.settings.hud.pingsInChat",
+      "value": "Mostrar marcações no chat"
     },
     {
       "key": "ui.settings.hud.preview",
