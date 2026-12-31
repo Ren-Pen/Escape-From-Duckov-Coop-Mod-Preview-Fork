@@ -57,9 +57,10 @@ public partial class MModUI : MonoBehaviour
 
     private readonly List<(string sender, string content)> _chatHistory = new();
     private const int ChatHistoryLimit = 50;
-    private const float ChatAutoHideDelay = 3f;
+    private LayoutElement _chatHistoryLayout;
+    private Image _chatBackdrop;
     private bool _chatVisible;
-    private float _chatAutoHideDeadline;
+    private float _chatPreviewStarted;
     public KeyCode chatToggleKey = KeyCode.Return;
 
     private AISyncSettingsUI _aiSettingsUI;
@@ -293,7 +294,8 @@ public partial class MModUI : MonoBehaviour
     {
         var rect = panel.GetComponent<RectTransform>();
         var position = _panelAnimations.TryGetValue(panel, out var current) ? current.Position : rect.anchoredPosition;
-        return AnimateCard(panel, show, position, position + Vector2.down * 10f);
+        var hidden = panel == _components.ChatPanel ? position : position + Vector2.down * 10f;
+        return AnimateCard(panel, show, position, hidden);
     }
 
 
@@ -561,7 +563,7 @@ public partial class MModUI : MonoBehaviour
 
         if (_aiSettingsUI != null)
         {
-            _aiSettingsUI.ShowPageExternal(pageKey ?? "network");
+            _aiSettingsUI.ShowPageExternal(pageKey ?? "hud");
         }
         else
         {
@@ -1010,33 +1012,28 @@ public partial class MModUI : MonoBehaviour
 
     private void CreateChatPanel()
     {
-        _components.ChatPanel = CreateModernPanel("ChatPanel", _canvas.transform, new Vector2(550, 360), new Vector2(-40, 20), TextAnchor.LowerRight);
+        // A plain container avoids inheriting the menu shadow and outline.
+        _components.ChatPanel = new GameObject("ChatPanel", typeof(RectTransform));
         _components.ChatPanel.SetActive(false);
-
-        if (_components.ChatPanel.TryGetComponent<RectTransform>(out var chatRect))
-        {
-            chatRect.anchorMin = new Vector2(1f, 0f);
-            chatRect.anchorMax = new Vector2(1f, 0f);
-            chatRect.pivot = new Vector2(1f, 0f);
-            chatRect.anchoredPosition = new Vector2(-40f, 20f);
-        }
+        var chatRect = (RectTransform)_components.ChatPanel.transform;
+        chatRect.SetParent(_canvas.transform, false);
+        chatRect.anchorMin = chatRect.anchorMax = chatRect.pivot = new Vector2(1f, 0f);
+        chatRect.sizeDelta = new Vector2(550, 360);
+        chatRect.anchoredPosition = new Vector2(-40f, 20f);
 
         var layout = _components.ChatPanel.AddComponent<VerticalLayoutGroup>();
         layout.padding = new RectOffset(10, 10, 10, 10);
         layout.spacing = 6;
-        layout.childAlignment = TextAnchor.UpperLeft;
+        layout.childAlignment = TextAnchor.LowerLeft;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
 
-        // Header removed per request (no title/close button)
-
         var messageArea = new GameObject("MessageArea");
         messageArea.transform.SetParent(_components.ChatPanel.transform, false);
-        var messageLayout = messageArea.AddComponent<LayoutElement>();
-        messageLayout.preferredHeight = 260f;
-        messageLayout.flexibleHeight = 1f;
+        _chatHistoryLayout = messageArea.AddComponent<LayoutElement>();
+        _chatHistoryLayout.preferredHeight = 132f;
 
         var scrollRect = messageArea.AddComponent<ScrollRect>();
         scrollRect.vertical = true;
@@ -1057,14 +1054,18 @@ public partial class MModUI : MonoBehaviour
         var content = new GameObject("Content");
         content.transform.SetParent(viewport.transform, false);
         var contentRect = content.AddComponent<RectTransform>();
-        contentRect.anchorMin = new Vector2(0f, 1f);
-        contentRect.anchorMax = new Vector2(1f, 1f);
-        contentRect.pivot = new Vector2(0f, 1f);
+        // Grow up from the latest line. Only the occupied part of the
+        // viewport gets a backdrop, so a single message stays compact.
+        contentRect.anchorMin = contentRect.pivot = Vector2.zero;
+        contentRect.anchorMax = new Vector2(1f, 0f);
         contentRect.offsetMin = Vector2.zero;
         contentRect.offsetMax = Vector2.zero;
+        _chatBackdrop = content.AddComponent<Image>();
+        StyleControlImage(_chatBackdrop, MModUITheme.Dark.Panel);
+        _chatBackdrop.enabled = false;
         var contentLayout = content.AddComponent<VerticalLayoutGroup>();
-        contentLayout.padding = new RectOffset(14, 10, 10, 12);
-        contentLayout.spacing = 10;
+        contentLayout.padding = new RectOffset(14, 14, 10, 10);
+        contentLayout.spacing = 6;
         contentLayout.childAlignment = TextAnchor.UpperLeft;
         contentLayout.childControlWidth = true;
         contentLayout.childControlHeight = true;
@@ -1089,34 +1090,38 @@ public partial class MModUI : MonoBehaviour
         inputLayout.padding = new RectOffset(0, 0, 0, 0);
 
         var inputRowLayout = inputRow.AddComponent<LayoutElement>();
-        inputRowLayout.preferredHeight = 38f;
-        inputRowLayout.minHeight = 38f;
+        inputRowLayout.minHeight = inputRowLayout.preferredHeight = 38f;
+        inputRowLayout.flexibleHeight = 0f;
 
-        var inputField = CreateModernInputField("ChatInput", inputRow.transform, CoopLocalization.Get("ui.chat.inputPlaceholder"), string.Empty);
-        var inputLayoutElement = inputField.GetComponent<LayoutElement>();
-        if (inputLayoutElement == null) inputLayoutElement = inputField.gameObject.AddComponent<LayoutElement>();
-        inputLayoutElement.flexibleWidth = 1f;
-        inputLayoutElement.preferredHeight = 24f;
-        inputField.lineType = TMP_InputField.LineType.SingleLine;
-        inputField.pointSize = 13;
+        var inputField = CreateModernInputField("ChatInput", inputRow.transform, CoopLocalization.Get("ui.chat.inputPlaceholder"), string.Empty, chat: true);
+        inputField.GetComponent<LayoutElement>().preferredHeight = 38f;
+        inputField.pointSize = 16;
+        inputField.richText = false;
         inputField.onFocusSelectAll = false;
         inputField.restoreOriginalTextOnEscape = false;
-        if (inputField.TryGetComponent<Image>(out var chatInputBg))
-            chatInputBg.color = new Color(chatInputBg.color.r, chatInputBg.color.g, chatInputBg.color.b, 1f);
         _components.ChatInput = inputField;
-        _chatInputRow = inputRow;
-        _chatGroup = _components.ChatPanel.GetComponent<CanvasGroup>() ?? _components.ChatPanel.AddComponent<CanvasGroup>();
+        _chatGroup = _components.ChatPanel.AddComponent<CanvasGroup>();
         SetChatInteraction(false);
+    }
 
-        // 微调聊天面板背景，让内容层看起来更自然
-        if (_components.ChatPanel.TryGetComponent<TranslucentImage>(out var translucent))
+    private void SetChatHistoryMode(bool editing)
+    {
+        if (!_chatHistoryLayout || !_chatBackdrop) return;
+        _chatHistoryLayout.flexibleHeight = editing ? 1f : 0f;
+        RefreshChatBackdrop();
+        if (!editing)
         {
-            translucent.color = new Color(0f, 0f, 0f, 0f);
+            _components.ChatScroll.StopMovement();
+            _components.ChatScroll.content.anchoredPosition = Vector2.zero;
         }
-        else if (_components.ChatPanel.TryGetComponent<Image>(out var image))
-        {
-            image.color = new Color(image.color.r, image.color.g, image.color.b, 0f);
-        }
+    }
+
+    internal void RefreshChatBackdrop()
+    {
+        if (!_chatBackdrop) return;
+        var opacity = CoopAISettings.ActiveGeneral.ChatBackgroundOpacity;
+        if (_chatEditing) opacity = Mathf.Min(1f, opacity * (.82f / .70f));
+        _chatBackdrop.color = WithAlpha(MModUITheme.Dark.Panel, opacity);
     }
 
     #endregion
@@ -2005,26 +2010,27 @@ public partial class MModUI : MonoBehaviour
 
         var line = new GameObject("ChatLine");
         line.transform.SetParent(_components.ChatContent, false);
+        _chatBackdrop.enabled = true;
         var layout = line.AddComponent<HorizontalLayoutGroup>();
         layout.spacing = 8f;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
         layout.childForceExpandHeight = false;
-        layout.childForceExpandWidth = true;
+        layout.childForceExpandWidth = false;
         layout.childAlignment = TextAnchor.UpperLeft;
 
-        var nameText = CreateText("Sender", line.transform, string.IsNullOrEmpty(senderName) ? CoopLocalization.Get("ui.chat.unknown") : senderName, 16, ModernColors.Primary, TextAlignmentOptions.Left, FontStyles.Bold);
-        var nameLayout = nameText.gameObject.AddComponent<LayoutElement>();
+        var nameText = CreateText("Sender", line.transform, string.IsNullOrWhiteSpace(senderName) ? CoopLocalization.Get("ui.chat.unknown") : senderName, 16, MModUITheme.Dark.Primary, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+        nameText.richText = false;
+        nameText.enableWordWrapping = false;
+        nameText.overflowMode = TextOverflowModes.Ellipsis;
+        var nameLayout = nameText.GetComponent<LayoutElement>();
         nameLayout.preferredWidth = 132f;
         nameLayout.flexibleWidth = 0;
 
-        var contentText = CreateText("Content", line.transform, content, 16, ModernColors.TextPrimary, TextAlignmentOptions.TopLeft);
-        contentText.enableWordWrapping = true;
-        contentText.richText = true;
-        contentText.margin = new Vector4(0, 1, 0, 1);
+        var contentText = CreateText("Content", line.transform, content, 16, MModUITheme.Dark.Text, TextAlignmentOptions.TopLeft);
+        contentText.richText = false;
         contentText.overflowMode = TextOverflowModes.Overflow;
-        var contentLayout = contentText.gameObject.AddComponent<LayoutElement>();
-        contentLayout.flexibleWidth = 1f;
+        contentText.GetComponent<LayoutElement>().preferredWidth = 0f;
 
         if (_components.ChatContent.childCount > ChatHistoryLimit)
         {
@@ -2940,7 +2946,7 @@ public partial class MModUI : MonoBehaviour
         return toggle;
     }
 
-    internal TMP_InputField CreateModernInputField(string name, Transform parent, string placeholder, string defaultValue)
+    internal TMP_InputField CreateModernInputField(string name, Transform parent, string placeholder, string defaultValue, bool chat = false)
     {
         var inputObj = new GameObject(name);
         inputObj.transform.SetParent(parent, false);
@@ -2951,13 +2957,14 @@ public partial class MModUI : MonoBehaviour
         layout.minHeight = 35;
 
         var image = inputObj.AddComponent<Image>();
-        StyleControlImage(image, GlassTheme.InputBg);
-        AddControlChrome(inputObj, ModernColors.InputBorder, ModernColors.Shadow, new Vector2(0f, -2f));
+        StyleControlImage(image, chat ? WithAlpha(MModUITheme.Dark.Input, .86f) : GlassTheme.InputBg);
+        if (!chat) AddControlChrome(inputObj, ModernColors.InputBorder, ModernColors.Shadow, new Vector2(0f, -2f));
 
+        var textColor = chat ? MModUITheme.Dark.Text : GlassTheme.Text;
         var input = inputObj.AddComponent<TMP_InputField>();
         input.customCaretColor = true;
-        input.caretColor = GlassTheme.Text;
-        input.selectionColor = WithAlpha(ModernColors.Primary, .32f);
+        input.caretColor = textColor;
+        input.selectionColor = WithAlpha(chat ? MModUITheme.Dark.Primary : ModernColors.Primary, .32f);
 
         var textArea = new GameObject("TextArea");
         textArea.transform.SetParent(inputObj.transform, false);
@@ -2971,7 +2978,7 @@ public partial class MModUI : MonoBehaviour
         var textObj = new GameObject("Text");
         textObj.transform.SetParent(textArea.transform, false);
         var tmpText = textObj.AddComponent<TextMeshProUGUI>();
-        tmpText.color = GlassTheme.Text;
+        tmpText.color = textColor;
         tmpText.fontSize = 15;
         tmpText.alignment = TextAlignmentOptions.MidlineLeft;
         tmpText.enableWordWrapping = false;
@@ -2986,7 +2993,7 @@ public partial class MModUI : MonoBehaviour
         placeholderObj.transform.SetParent(textArea.transform, false);
         var placeholderText = placeholderObj.AddComponent<TextMeshProUGUI>();
         placeholderText.text = placeholder;
-        placeholderText.color = ModernColors.TextTertiary;
+        placeholderText.color = chat ? MModUITheme.Dark.Hint : ModernColors.TextTertiary;
         placeholderText.fontSize = 15;
         placeholderText.alignment = TextAlignmentOptions.MidlineLeft;
         placeholderText.enableWordWrapping = false;

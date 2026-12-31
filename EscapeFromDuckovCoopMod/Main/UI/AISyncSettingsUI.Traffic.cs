@@ -34,7 +34,6 @@ public sealed partial class AISyncSettingsUI
                 CoopLocalization.Get("ui.aiSettings.traffic.subtitle") + "\n\n" + rates;
         });
 
-        BuildNetworkFields(section, title);
         var toggle = CreateBoolField(section, CoopLocalization.Get("ui.aiSettings.lowBandwidthMode"),
             () => _workingSettings.LowBandwidthMode, v => _workingSettings.LowBandwidthMode = v,
             true, _defaultSettings.LowBandwidthMode, CoopLocalization.Get("ui.aiSettings.lowBandwidthMode.desc"));
@@ -88,11 +87,15 @@ public sealed partial class AISyncSettingsUI
         void Open()
         {
             HideTooltip();
-            // The settings canvas is nested and its own rect can be smaller than the screen.
-            ((RectTransform)_networkMenu.transform).sizeDelta = ((RectTransform)_canvas.rootCanvas.transform).rect.size;
+            var blocker = (RectTransform)_networkMenu.transform;
+            blocker.sizeDelta = ((RectTransform)_canvas.rootCanvas.transform).rect.size;
             var anchor = (RectTransform)dropdown.transform;
-            list.position = anchor.TransformPoint(new Vector2(anchor.rect.xMin, anchor.rect.yMin - 6f));
-            list.sizeDelta = new Vector2(anchor.rect.width, 204f);
+            const float height = 204f;
+            var below = blocker.InverseTransformPoint(anchor.TransformPoint(new Vector2(anchor.rect.xMin, anchor.rect.yMin - 6f)));
+            if (below.y - height < blocker.rect.yMin + 8f)
+                below.y += anchor.rect.height + 12f + height;
+            list.localPosition = below;
+            list.sizeDelta = new Vector2(anchor.rect.width, height);
             _networkMenu.SetActive(true);
         }
 

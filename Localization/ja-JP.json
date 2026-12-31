@@ -981,6 +981,66 @@
       "value": "リセット"
     },
     {
+      "key": "ui.settings.nav.hud",
+      "value": "HUD"
+    },
+    {
+      "key": "ui.settings.hud.squadTitle",
+      "value": "チームメイトの状態"
+    },
+    {
+      "key": "ui.settings.hud.squadHint",
+      "value": "自分の画面にのみ即座に反映されます。次回も使うには「グローバル設定を保存」を押してください。"
+    },
+    {
+      "key": "ui.settings.hud.showSquad",
+      "value": "画面左にチーム一覧を表示"
+    },
+    {
+      "key": "ui.settings.hud.distance",
+      "value": "味方までの距離を表示"
+    },
+    {
+      "key": "ui.settings.hud.healthNumbers",
+      "value": "味方の HP を数値で表示"
+    },
+    {
+      "key": "ui.settings.hud.scale",
+      "value": "チーム一覧の倍率"
+    },
+    {
+      "key": "ui.settings.hud.greenBars",
+      "value": "頭上のHPバーを緑にする"
+    },
+    {
+      "key": "ui.settings.hud.chatTitle",
+      "value": "チャット"
+    },
+    {
+      "key": "ui.settings.hud.chatHint",
+      "value": "プレビューがオフでも Enter キーでメッセージを確認できます。入力中は背景が少し暗くなります。"
+    },
+    {
+      "key": "ui.settings.hud.preview",
+      "value": "新着メッセージのプレビュー"
+    },
+    {
+      "key": "ui.settings.hud.seconds",
+      "value": "表示時間（秒）"
+    },
+    {
+      "key": "ui.settings.hud.opacity",
+      "value": "チャット背景の不透明度"
+    },
+    {
+      "key": "ui.settings.hud.appearanceTitle",
+      "value": "画面とネットワーク情報"
+    },
+    {
+      "key": "ui.settings.hud.appearanceHint",
+      "value": "テーマを変えてもチャットの色は変わりません。右上のバージョン番号に続けて表示する通信情報を選べます。"
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "ネットワーク"
     },
@@ -1070,7 +1130,7 @@
     },
     {
       "key": "ui.aiSettings.traffic.hint",
-      "value": "タイトルにカーソルを合わせると AI 通信の詳細が表示されます。自分の画面でバージョン番号の後に表示する項目を選択できます。"
+      "value": "タイトルにカーソルを合わせると AI 通信量の詳細を確認できます。表示項目は HUD で選べます。"
     },
     {
       "key": "ui.aiSettings.traffic.overlay",

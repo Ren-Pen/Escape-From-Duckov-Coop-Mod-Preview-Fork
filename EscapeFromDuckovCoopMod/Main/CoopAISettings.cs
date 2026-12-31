@@ -83,8 +83,25 @@ public sealed class CoopGeneralSettings
     public bool HideGuestsInBunker = false;
     public bool AllowHomeVisits = false;
     public bool StackSafetyCheckEnabled = true;
-    public UIThemeMode UiThemeMode = UIThemeMode.White;
+    public UIThemeMode UiThemeMode = MModUITheme.DefaultMode;
     public NetworkFields NetworkOverlay = NetworkFields.Default;
+
+    // Per-player display preferences. Keep field defaults for older JSON files.
+    internal const float MinSquadHudScale = 0.8f, MaxSquadHudScale = 1.2f;
+    internal const float MinChatBackgroundOpacity = 0f, MaxChatBackgroundOpacity = 1f;
+    internal const float MinChatPreviewSeconds = 1f, MaxChatPreviewSeconds = 15f;
+    private const float DefaultSquadHudScale = 1f;
+    private const float DefaultChatBackgroundOpacity = 0.70f;
+    private const float DefaultChatPreviewSeconds = 3f;
+
+    public bool ShowSquadHud = true;
+    public bool ShowSquadDistance = true;
+    public bool ShowSquadHealthNumbers = true;
+    public bool GreenPlayerHealthBars = true;
+    public float SquadHudScale = DefaultSquadHudScale;
+    public bool ShowChatPreview = true;
+    public float ChatBackgroundOpacity = DefaultChatBackgroundOpacity;
+    public float ChatPreviewSeconds = DefaultChatPreviewSeconds;
 
     public CoopGeneralSettings Clone() => (CoopGeneralSettings)MemberwiseClone();
 
@@ -103,8 +120,14 @@ public sealed class CoopGeneralSettings
         clone.HideGuestsInBunker = HideGuestsInBunker;
         clone.AllowHomeVisits = AllowHomeVisits;
         clone.UiThemeMode = MModUITheme.NormalizeMode(clone.UiThemeMode);
+        clone.SquadHudScale = ClampHudValue(SquadHudScale, MinSquadHudScale, MaxSquadHudScale, DefaultSquadHudScale);
+        clone.ChatBackgroundOpacity = ClampHudValue(ChatBackgroundOpacity, MinChatBackgroundOpacity, MaxChatBackgroundOpacity, DefaultChatBackgroundOpacity);
+        clone.ChatPreviewSeconds = ClampHudValue(ChatPreviewSeconds, MinChatPreviewSeconds, MaxChatPreviewSeconds, DefaultChatPreviewSeconds);
         return clone;
     }
+
+    private static float ClampHudValue(float value, float min, float max, float fallback) =>
+        float.IsNaN(value) || float.IsInfinity(value) ? fallback : Mathf.Clamp(value, min, max);
 
     public static CoopGeneralSettings Default() => new();
 }

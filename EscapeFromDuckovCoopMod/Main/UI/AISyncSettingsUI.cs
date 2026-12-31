@@ -42,14 +42,8 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
     internal bool IsSettingsVisible => _visible;
 
     private readonly Dictionary<string, GameObject> _pageRoots = new();
-    private readonly Dictionary<string, LayoutElement> _pageRootLayouts = new();
-    private readonly Dictionary<string, LayoutElement> _pageScrollLayouts = new();
-    private readonly Dictionary<string, ScrollRect> _pageScrollRects = new();
-    private readonly Dictionary<string, Transform> _pageContents = new();
     private readonly Dictionary<string, Button> _navButtons = new();
-    private ScrollRect _pagesScroll;
-    private LayoutElement _pagesWrapperLayout;
-    private RectTransform _pagesContentRect;
+    private SettingsScrollRect _pagesScroll;
     private string _activePageKey;
 
     private bool _initialized;
@@ -211,6 +205,12 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         }
     }
 
+    private void OnDestroy()
+    {
+        if (_canvas) Destroy(_canvas.gameObject);
+        if (Instance == this) Instance = null;
+    }
+
     private void Update()
     {
         if (_networkMenu && _networkMenu.activeSelf && Input.GetKeyDown(KeyCode.Escape))
@@ -262,15 +262,9 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         _tooltipLabel = null;
         _searchInput = null;
         _pagesScroll = null;
-        _pagesWrapperLayout = null;
-        _pagesContentRect = null;
         _activePageKey = null;
 
         _pageRoots.Clear();
-        _pageRootLayouts.Clear();
-        _pageScrollLayouts.Clear();
-        _pageScrollRects.Clear();
-        _pageContents.Clear();
         _navButtons.Clear();
         _searchEntries.Clear();
         _difficultyFields.Clear();
@@ -289,19 +283,14 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
 
         DontDestroyOnLoad(gameObject);
         Instance = this;
-        var loaded = reloadSettings
-            ? AISyncSettingsPersistence.LoadAndApply(CoopAISettings.Instance, CoopLootSettings.Instance)
-            : null;
-
-        _workingSettings = reloadSettings || _workingSettings == null
-            ? (loaded?.AI ?? CoopAISettings.Active).CloneWithBounds()
-            : _workingSettings.CloneWithBounds();
-        _workingGeneral = reloadSettings || _workingGeneral == null
-            ? (loaded?.General ?? CoopAISettings.ActiveGeneral).Clone()
-            : _workingGeneral.CloneWithBounds();
-        _workingLootSettings = reloadSettings || _workingLootSettings == null
-            ? (loaded?.Loot ?? CoopLootSettings.Active).Clone()
-            : _workingLootSettings.CloneWithBounds();
+        // CoopAISettings.Init already loaded the saved values. Opening the HUD
+        // must not reload a stale file or restart the host's AI snapshot timers.
+        _workingSettings = (reloadSettings || _workingSettings == null
+            ? CoopAISettings.Active : _workingSettings).CloneWithBounds();
+        _workingGeneral = (reloadSettings || _workingGeneral == null
+            ? CoopAISettings.ActiveGeneral : _workingGeneral).CloneWithBounds();
+        _workingLootSettings = (reloadSettings || _workingLootSettings == null
+            ? CoopLootSettings.Active : _workingLootSettings).CloneWithBounds();
         _defaultSettings = AISyncTuningSettings.Default();
         _defaultGeneral = CoopGeneralSettings.Default();
         _defaultLootSettings = LootTuningSettings.Default();
@@ -309,8 +298,8 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         NormalizeGeneralTheme(_defaultGeneral);
         if (reloadSettings || _workingCustomDifficulty == null)
         {
-            _workingDifficultySelection = loaded?.Difficulty?.Selected ?? DifficultyManager.Selected;
-            _workingCustomDifficulty = (loaded?.Difficulty?.Custom ?? DifficultyManager.GetCustomSettings()).CloneAndClamp();
+            _workingDifficultySelection = DifficultyManager.Selected;
+            _workingCustomDifficulty = DifficultyManager.GetCustomSettings().CloneAndClamp();
         }
         else
         {
@@ -319,17 +308,20 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
 
         _defaultCustomDifficulty = DifficultyManager.GetCustomSettings().CloneAndClamp();
 
+        // The shared object already has a width-scaled sync canvas. Nested
+        // canvas scalers are ignored, so give settings its own root.
         _canvas = new GameObject("AISyncSettingsCanvas").AddComponent<Canvas>();
-        _canvas.transform.SetParent(transform, false);
+        _canvas.gameObject.SetActive(false);
+        DontDestroyOnLoad(_canvas.gameObject);
         _canvas.gameObject.layer = LayerMask.NameToLayer("UI");
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 32500;
         var scaler = _canvas.gameObject.AddComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-        scaler.matchWidthOrHeight = 0.5f;
+        scaler.referenceResolution = new Vector2(1560, 1080);
+        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         _canvas.gameObject.AddComponent<GraphicRaycaster>();
+        _canvas.gameObject.SetActive(true);
 
         var background = new GameObject("Background");
         background.transform.SetParent(_canvas.transform, false);
@@ -350,10 +342,6 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
 
-        var panelSizer = _panel.AddComponent<LayoutElement>();
-        panelSizer.minWidth = 1500f;
-        panelSizer.minHeight = 820f;
-
         CreateHeader(_panel.transform);
 
         CreateTooltipLayer();
@@ -366,7 +354,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         bodyLayout.childAlignment = TextAnchor.UpperLeft;
         bodyLayout.childControlWidth = true;
         bodyLayout.childControlHeight = true;
-        bodyLayout.childForceExpandWidth = true;
+        bodyLayout.childForceExpandWidth = false;
         bodyLayout.childForceExpandHeight = true;
         if (!MModUITheme.IsDarkTheme)
         {
@@ -378,21 +366,20 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         var nav = CreateNavColumn(body.transform);
         var pagesWrapper = new GameObject("PagesWrapper");
         pagesWrapper.transform.SetParent(body.transform, false);
-        _pagesWrapperLayout = pagesWrapper.AddComponent<LayoutElement>();
-        _pagesWrapperLayout.flexibleWidth = 1;
-        _pagesWrapperLayout.flexibleHeight = 1;
-        _pagesWrapperLayout.minHeight = 720f;
-        _pagesWrapperLayout.minWidth = 1180f;
+        var pagesSize = pagesWrapper.AddComponent<LayoutElement>();
+        pagesSize.flexibleWidth = 1;
+        pagesSize.flexibleHeight = 1;
 
         var pagesImage = pagesWrapper.AddComponent<Image>();
         MModUI.StyleControlImage(pagesImage, MModUITheme.IsDarkTheme ? MModUI.GlassTheme.ViewportBg : SettingsSurfaceColor(0.72f));
         if (!MModUITheme.IsDarkTheme)
             MModUI.AddControlChrome(pagesWrapper, WithAlpha(MModUI.ModernColors.InputBorder, 0.18f), WithAlpha(MModUI.ModernColors.Shadow, 0.06f), new Vector2(0f, -2f));
 
-        _pagesScroll = pagesWrapper.AddComponent<ScrollRect>();
+        _pagesScroll = pagesWrapper.AddComponent<SettingsScrollRect>();
         _pagesScroll.horizontal = false;
         _pagesScroll.vertical = true;
         _pagesScroll.movementType = ScrollRect.MovementType.Clamped;
+        _pagesScroll.scrollSensitivity = 58f;
 
         var pagesViewport = new GameObject("Viewport");
         pagesViewport.transform.SetParent(pagesWrapper.transform, false);
@@ -400,7 +387,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         viewportRect.anchorMin = Vector2.zero;
         viewportRect.anchorMax = Vector2.one;
         viewportRect.offsetMin = Vector2.zero;
-        viewportRect.offsetMax = Vector2.zero;
+        viewportRect.offsetMax = new Vector2(-16f, 0f);
         pagesViewport.AddComponent<RectMask2D>();
 
         var pagesContainer = new GameObject("Pages");
@@ -412,14 +399,14 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         pagesRect.offsetMin = new Vector2(0, 0);
         pagesRect.offsetMax = new Vector2(0, 0);
 
-        _pagesContentRect = pagesRect;
-
+        // Normal pages and search results use the same viewport. The active
+        // sections determine content height in the regular layout pass.
         var pagesLayout = pagesContainer.AddComponent<VerticalLayoutGroup>();
         pagesLayout.padding = new RectOffset(0, 0, 0, 0);
         pagesLayout.childControlWidth = true;
         pagesLayout.childControlHeight = true;
         pagesLayout.childForceExpandWidth = true;
-        pagesLayout.childForceExpandHeight = true;
+        pagesLayout.childForceExpandHeight = false;
         pagesLayout.spacing = 16f;
 
         var pagesFitter = pagesContainer.AddComponent<ContentSizeFitter>();
@@ -427,6 +414,19 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
 
         _pagesScroll.viewport = viewportRect;
         _pagesScroll.content = pagesRect;
+
+        var track = new GameObject("SettingsScrollbar", typeof(RectTransform));
+        var trackRect = (RectTransform)track.transform;
+        trackRect.SetParent(pagesWrapper.transform, false);
+        trackRect.anchorMin = new Vector2(1f, 0f);
+        trackRect.anchorMax = Vector2.one;
+        trackRect.offsetMin = new Vector2(-12f, 4f);
+        trackRect.offsetMax = new Vector2(-2f, -4f);
+        _pagesScroll.verticalScrollbar = MModUI.ConfigureVerticalScrollbar(track,
+            WithAlpha(MModUI.ModernColors.TextPrimary, .10f), WithAlpha(MModUI.ModernColors.Primary, .86f));
+        _pagesScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+
+        BuildHudPage(nav, pagesContainer.transform);
 
         var networkContent = CreatePage("network", pagesContainer.transform);
         CreateNavButton(nav, "network", CoopLocalization.Get("ui.settings.nav.network"));
@@ -459,8 +459,6 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
             _workingGeneral.HideGuestsInBunker = v;
         }, false, _defaultGeneral.HideGuestsInBunker, CoopLocalization.Get("ui.settings.hideGuestsInBunker.desc"));
         CreateBoolField(network, CoopLocalization.Get("ui.settings.allowHomeVisits"), () => _workingGeneral.AllowHomeVisits, v => _workingGeneral.AllowHomeVisits = v, false, _defaultGeneral.AllowHomeVisits, CoopLocalization.Get("ui.settings.allowHomeVisits.desc"));
-        var themeLabel = MModUITheme.IsSpringFestival ? "ui.settings.themeAfterFestival" : "ui.settings.themeMode";
-        CreateThemeModeField(network, CoopLocalization.Get(themeLabel), () => _workingGeneral.UiThemeMode, v => _workingGeneral.UiThemeMode = v, _defaultGeneral.UiThemeMode, CoopLocalization.Get("ui.settings.themeMode.desc"));
 
         BuildTrafficSection(aiSyncContent);
 
@@ -542,7 +540,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
 
         BuildDifficultyPage(aiDifficultyContent);
 
-        ShowPageInternal("network");
+        ShowPageInternal("hud");
     }
 
     private void SyncPanelVisibility()
@@ -550,7 +548,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         if (_panel != null)
             _panel.SetActive(_visible);
         if (_canvas != null)
-            _canvas.enabled = _visible;
+            _canvas.gameObject.SetActive(_visible);
 
         if (!_visible)
         {
@@ -562,6 +560,8 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
     private void ApplyChanges()
     {
         EnsureWorkingCopies();
+        // Room mode can be changed outside the settings panel.
+        _workingGeneral.PrivateSharedHome = CoopAISettings.ActiveGeneral.PrivateSharedHome;
         var previousTheme = MModUITheme.CurrentMode;
 
         _workingSettings = _workingSettings.CloneWithBounds();
@@ -595,7 +595,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         if (!_initialized) return;
 
         var wasVisible = _visible;
-        var activePage = string.IsNullOrEmpty(_activePageKey) ? "network" : _activePageKey;
+        var activePage = string.IsNullOrEmpty(_activePageKey) ? "hud" : _activePageKey;
         var searchText = _searchInput != null ? _searchInput.text : string.Empty;
 
         HideTooltip();
@@ -627,16 +627,19 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
 
     private void ApplyChangesFromUI()
     {
-        ApplyChanges();
+        // Every HUD control already updates its live local value. Other
+        // categories retain the explicit apply action, including global search.
+        if (_activePageKey != "hud" || !string.IsNullOrWhiteSpace(_searchInput?.text))
+            ApplyChanges();
     }
 
     private void SaveSettingsToDisk()
     {
-        ApplyChanges();
+        ApplyChangesFromUI();
 
         AISyncSettingsPersistence.Save(
             _workingSettings,
-            _workingGeneral,
+            CoopAISettings.Instance ? CoopAISettings.ActiveGeneral : _workingGeneral,
             _workingLootSettings,
             _workingDifficultySelection,
             _workingCustomDifficulty ?? DifficultyManager.GetCustomSettings());
@@ -657,6 +660,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         var headerSizer = header.AddComponent<LayoutElement>();
         headerSizer.minHeight = 66f;
         headerSizer.preferredHeight = 66f;
+        headerSizer.flexibleHeight = 0f;
 
         var title = CreateText("Title", header.transform, CoopLocalization.Get("ui.settings.title"), 26, MModUI.ModernColors.TextPrimary, FontStyles.Bold);
         var titleLayout = title.gameObject.AddComponent<LayoutElement>();
@@ -749,58 +753,6 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         btn.onClick.AddListener(ApplyChangesFromUI);
     }
 
-    private Transform CreateScrollContent(Transform parent, string pageKey)
-    {
-        var scrollObj = new GameObject("Scroll");
-        scrollObj.transform.SetParent(parent, false);
-        var scrollRect = scrollObj.AddComponent<ScrollRect>();
-        scrollRect.horizontal = false;
-        scrollRect.vertical = true;
-        scrollRect.movementType = ScrollRect.MovementType.Clamped;
-        var scrollImage = scrollObj.AddComponent<Image>();
-        scrollImage.color = MModUITheme.IsDarkTheme ? Color.clear : new Color(1f, 1f, 1f, 0.02f);
-        var scrollLayout = scrollObj.AddComponent<LayoutElement>();
-        scrollLayout.flexibleHeight = 1;
-        scrollLayout.minHeight = 720f;
-        _pageScrollLayouts[pageKey] = scrollLayout;
-
-        var viewport = new GameObject("Viewport");
-        viewport.transform.SetParent(scrollObj.transform, false);
-        var viewportRect = viewport.AddComponent<RectTransform>();
-        viewportRect.anchorMin = Vector2.zero;
-        viewportRect.anchorMax = Vector2.one;
-        viewportRect.offsetMin = Vector2.zero;
-        viewportRect.offsetMax = Vector2.zero;
-        viewport.AddComponent<RectMask2D>();
-        var viewportImage = viewport.AddComponent<Image>();
-        viewportImage.color = MModUITheme.IsDarkTheme ? Color.clear : new Color(1f, 1f, 1f, 0.01f);
-
-        var content = new GameObject("Content");
-        content.transform.SetParent(viewport.transform, false);
-        var contentRect = content.AddComponent<RectTransform>();
-        contentRect.anchorMin = new Vector2(0, 1);
-        contentRect.anchorMax = new Vector2(1, 1);
-        contentRect.pivot = new Vector2(0.5f, 1);
-        contentRect.offsetMin = new Vector2(0, 0);
-        contentRect.offsetMax = new Vector2(0, 0);
-
-        var vLayout = content.AddComponent<VerticalLayoutGroup>();
-        vLayout.padding = new RectOffset(0, 0, 0, 0);
-        vLayout.spacing = 12;
-        vLayout.childControlWidth = true;
-        vLayout.childControlHeight = true;
-        vLayout.childForceExpandHeight = false;
-
-        var fitter = content.AddComponent<ContentSizeFitter>();
-        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-        scrollRect.viewport = viewportRect;
-        scrollRect.content = contentRect;
-        _pageScrollRects[pageKey] = scrollRect;
-
-        return content.transform;
-    }
-
     private Transform CreateNavColumn(Transform parent)
     {
         var nav = new GameObject("Nav");
@@ -820,7 +772,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
 
         var navSizer = nav.AddComponent<LayoutElement>();
         navSizer.preferredWidth = 200f;
-        navSizer.minHeight = 720f;
+        navSizer.flexibleWidth = 0f;
         navSizer.flexibleHeight = 1f;
 
         var title = CreateText("NavTitle", nav.transform, CoopLocalization.Get("ui.settings.title"), 17, MModUI.ModernColors.TextPrimary, FontStyles.Bold);
@@ -834,24 +786,16 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         var pageRoot = new GameObject(key + "Page");
         pageRoot.transform.SetParent(parent, false);
         var pageLayout = pageRoot.AddComponent<VerticalLayoutGroup>();
-        pageLayout.padding = new RectOffset(0, 0, 0, 0);
+        pageLayout.spacing = 12f;
         pageLayout.childControlWidth = true;
         pageLayout.childControlHeight = true;
         pageLayout.childForceExpandWidth = true;
-        pageLayout.childForceExpandHeight = true;
-        var size = pageRoot.AddComponent<LayoutElement>();
-        size.minHeight = 720f;
-        size.flexibleHeight = 1;
-        size.flexibleWidth = 1;
-
-        var content = CreateScrollContent(pageRoot.transform, key);
+        pageLayout.childForceExpandHeight = false;
 
         _pageRoots[key] = pageRoot;
-        _pageRootLayouts[key] = size;
-        _pageContents[key] = content;
         pageRoot.SetActive(false);
 
-        return content;
+        return pageRoot.transform;
     }
 
     private GameObject CreatePanel(string name, Transform parent)
@@ -859,7 +803,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         var rect = go.AddComponent<RectTransform>();
-        rect.sizeDelta = new Vector2(1500f, 860f);
+        rect.sizeDelta = new Vector2(1360f, 800f);
         rect.anchorMin = new Vector2(0.5f, 0.5f);
         rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(0.5f, 0.5f);
@@ -923,7 +867,8 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         var spacerEl = spacer.AddComponent<LayoutElement>();
         spacerEl.flexibleWidth = 1;
 
-        CreateText("Subtitle", card.transform, subtitle, 13, MModUI.ModernColors.TextSecondary, FontStyles.Italic);
+        var hint = CreateText("Subtitle", card.transform, subtitle, 13, MModUI.ModernColors.TextSecondary, FontStyles.Italic);
+        hint.enableWordWrapping = true;
 
         return card.transform;
     }
@@ -1055,7 +1000,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         });
     }
 
-    private Toggle CreateBoolField(Transform parent, string label, System.Func<bool> getter, System.Action<bool> setter, bool hostOnly = false, bool? defaultValue = null, string tooltip = null)
+    private Toggle CreateBoolField(Transform parent, string label, System.Func<bool> getter, System.Action<bool> setter, bool hostOnly = false, bool? defaultValue = null, string tooltip = null, bool localOnly = false)
     {
         var row = CreateFieldRow(parent, label, hostOnly, tooltip);
 
@@ -1125,7 +1070,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
             }
 
             setter(v);
-            ApplyChanges();
+            if (!localOnly) ApplyChanges();
         });
 
         CreateResetButton(row, () =>
@@ -1133,7 +1078,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
             var resetVal = defaultValue ?? getter();
             setter(resetVal);
             toggle.SetIsOnWithoutNotify(resetVal);
-            ApplyChanges();
+            if (!localOnly) ApplyChanges();
         });
         return toggle;
     }
@@ -1165,19 +1110,8 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         });
     }
 
-    private void CreateDifficultySlider(
-        Transform parent,
-        string label,
-        System.Func<DifficultySettings, float> getter,
-        System.Action<float> setter,
-        float min,
-        float max,
-        float defaultValue,
-        string tooltip = null,
-        string format = "0.##")
+    private static Slider CreateSettingsSlider(Transform row, string label, float min, float max)
     {
-        var row = CreateFieldRow(parent, label, false, tooltip);
-
         var sliderObj = new GameObject(label + "Slider");
         sliderObj.transform.SetParent(row, false);
         var sliderLayout = sliderObj.AddComponent<LayoutElement>();
@@ -1248,6 +1182,22 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         var colors = slider.colors;
         colors.disabledColor = WithAlpha(colors.normalColor, 0.72f);
         slider.colors = colors;
+        return slider;
+    }
+
+    private void CreateDifficultySlider(
+        Transform parent,
+        string label,
+        System.Func<DifficultySettings, float> getter,
+        System.Action<float> setter,
+        float min,
+        float max,
+        float defaultValue,
+        string tooltip = null,
+        string format = "0.##")
+    {
+        var row = CreateFieldRow(parent, label, false, tooltip);
+        var slider = CreateSettingsSlider(row, label, min, max);
 
         var input = CreateInput(row, getter(GetSelectedDifficultySettings()).ToString(format));
         input.contentType = TMP_InputField.ContentType.DecimalNumber;
@@ -1445,7 +1395,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         CreateResetButton(row, () =>
         {
             setter(MModUITheme.NormalizeMode(defaultValue));
-            ApplyChanges();
+            ApplyHudTheme();
             RefreshThemeButtons();
         });
     }
@@ -1487,7 +1437,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
                 return;
 
             setter(normalizedMode);
-            ApplyChanges();
+            ApplyHudTheme();
             RefreshThemeButtons();
         });
 
@@ -1604,6 +1554,9 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         var labelText = CreateText("Label", row.transform, label, 15, MModUI.ModernColors.TextPrimary);
         var labelLayout = labelText.GetComponent<RectTransform>().gameObject.AddComponent<LayoutElement>();
         labelLayout.preferredWidth = 190;
+        labelText.enableWordWrapping = true;
+        if (parent.GetComponent<SectionMeta>()?.PageKey == "hud")
+            labelLayout.preferredWidth = 310f;
 
         if (hostOnly)
         {
@@ -1954,7 +1907,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
 
     private void RegisterSearchRow(GameObject row, string label, string tooltip, Transform parent)
     {
-        var section = parent.GetComponentInParent<SectionMeta>();
+        var section = parent.GetComponentInParent<SectionMeta>(true);
         string pageKey = null;
 
         if (section != null && !string.IsNullOrEmpty(section.PageKey))
@@ -1981,7 +1934,8 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
 
         if (string.IsNullOrEmpty(pageKey))
             return;
-        var text = (label + " " + (tooltip ?? string.Empty)).ToLowerInvariant();
+        var sectionTitle = section ? section.transform.Find("Header/Title")?.GetComponent<TMP_Text>()?.text : null;
+        var text = (pageKey + " " + sectionTitle + " " + label + " " + (tooltip ?? string.Empty)).ToLowerInvariant();
         _searchEntries.Add(new SearchEntry
         {
             Row = row,
@@ -2090,91 +2044,7 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
             page.Value.SetActive(hasTerm ? hasMatch : page.Key == _activePageKey);
         }
 
-        foreach (var kvp in _pageScrollLayouts)
-        {
-            if (kvp.Value == null)
-                continue;
-
-            var key = kvp.Key;
-            if (_pageContents.TryGetValue(key, out var content))
-            {
-                var rect = content as RectTransform;
-                if (rect != null)
-                {
-                    LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
-                    var preferred = LayoutUtility.GetPreferredHeight(rect);
-                    if (hasTerm)
-                    {
-                        kvp.Value.preferredHeight = preferred;
-                        kvp.Value.flexibleHeight = 0f;
-                        kvp.Value.minHeight = 0f;
-                    }
-                    else
-                    {
-                        kvp.Value.preferredHeight = -1f;
-                        kvp.Value.flexibleHeight = 1f;
-                        kvp.Value.minHeight = 720f;
-                    }
-
-                    if (_pageRootLayouts.TryGetValue(key, out var rootLayout) && rootLayout != null)
-                    {
-                        if (hasTerm)
-                        {
-                            rootLayout.preferredHeight = preferred;
-                            rootLayout.flexibleHeight = 0f;
-                            rootLayout.minHeight = 0f;
-                        }
-                        else
-                        {
-                            rootLayout.preferredHeight = -1f;
-                            rootLayout.flexibleHeight = 1f;
-                            rootLayout.minHeight = 720f;
-                        }
-                    }
-                }
-            }
-
-            if (_pageScrollRects.TryGetValue(key, out var scroll) && scroll != null)
-            {
-                scroll.enabled = !hasTerm;
-                if (!hasTerm)
-                {
-                    scroll.verticalNormalizedPosition = 1f;
-                }
-            }
-        }
-
-        if (_pageRootLayouts.TryGetValue(_activePageKey, out var activeLayout) && activeLayout != null && !hasTerm)
-        {
-            activeLayout.preferredHeight = -1f;
-            activeLayout.flexibleHeight = 1f;
-        }
-
-        if (_pageScrollLayouts.TryGetValue(_activePageKey, out var activeScrollLayout) && activeScrollLayout != null && !hasTerm)
-        {
-            activeScrollLayout.preferredHeight = -1f;
-            activeScrollLayout.flexibleHeight = 1f;
-        }
-
-        foreach (var root in _pageRoots.Values)
-        {
-            var rect = root != null ? root.transform as RectTransform : null;
-            if (rect != null)
-            {
-                LayoutRebuilder.ForceRebuildLayoutImmediate(rect);
-            }
-        }
-
-        if (_pagesContentRect != null)
-        {
-            LayoutRebuilder.ForceRebuildLayoutImmediate(_pagesContentRect);
-        }
-
-        if (_pagesScroll != null)
-        {
-            LayoutRebuilder.ForceRebuildLayoutImmediate(_pagesScroll.viewport);
-            _pagesScroll.verticalNormalizedPosition = 1f;
-        }
+        _pagesScroll.ResetToTop();
     }
 
     private TMP_InputField CreateSearchInput(Transform parent)
@@ -2259,6 +2129,80 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         public string PageKey;
     }
 
+    private sealed class SettingsScrollRect : ScrollRect
+    {
+        private float? _wheelTarget;
+        private float MaxOffset => Mathf.Max(0f, content.rect.height - viewport.rect.height);
+
+        public override void OnScroll(PointerEventData eventData)
+        {
+            if (!IsActive() || !content || !viewport) return;
+            var delta = -eventData.scrollDelta.y;
+            if (delta == 0f) return;
+
+            StopMovement();
+            var y = content.anchoredPosition.y;
+            var target = _wheelTarget ?? y;
+            // Accumulate clicks but respond immediately to a direction change.
+            if ((target - y) * delta < 0f) target = y;
+            _wheelTarget = Mathf.Clamp(target + delta * scrollSensitivity, 0f, MaxOffset);
+        }
+
+        protected override void LateUpdate()
+        {
+            if (_wheelTarget is float target && content && viewport)
+            {
+                target = Mathf.Min(target, MaxOffset);
+                var position = content.anchoredPosition;
+                position.y = Mathf.Lerp(position.y, target, 1f - Mathf.Exp(-24f * Time.unscaledDeltaTime));
+                if (Mathf.Abs(target - position.y) < .25f)
+                {
+                    position.y = target;
+                    _wheelTarget = null;
+                }
+                SetContentAnchoredPosition(position);
+            }
+            base.LateUpdate();
+        }
+
+        public override void OnBeginDrag(PointerEventData eventData)
+        {
+            _wheelTarget = null;
+            base.OnBeginDrag(eventData);
+        }
+
+        protected override void SetNormalizedPosition(float value, int axis)
+        {
+            // The scrollbar also echoes our own position back to ScrollRect.
+            // Only an actual move of the thumb should interrupt a wheel step.
+            var before = content.anchoredPosition.y;
+            base.SetNormalizedPosition(value, axis);
+            if (content.anchoredPosition.y != before) _wheelTarget = null;
+        }
+
+        protected override void OnDisable()
+        {
+            _wheelTarget = null;
+            base.OnDisable();
+        }
+
+        internal void ResetToTop()
+        {
+            _wheelTarget = null;
+            StopMovement();
+            content.anchoredPosition = Vector2.zero;
+        }
+    }
+
+    // EventTrigger consumes scroll and drag events even when it only has
+    // hover callbacks. Keep the enclosing ScrollRect as the nearest handler.
+    private sealed class SettingsHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        internal System.Action Enter, Exit;
+        public void OnPointerEnter(PointerEventData eventData) => Enter?.Invoke();
+        public void OnPointerExit(PointerEventData eventData) => Exit?.Invoke();
+    }
+
     private sealed class DifficultyFieldBinding
     {
         public Slider Slider;
@@ -2295,23 +2239,16 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         if (string.IsNullOrWhiteSpace(tooltip))
             return;
 
-        var trigger = target.AddComponent<EventTrigger>();
-        trigger.triggers = new List<EventTrigger.Entry>();
-
-        var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-        enter.callback.AddListener(_ =>
+        var hover = target.AddComponent<SettingsHover>();
+        hover.Enter = () =>
         {
             _tooltipOwner = target;
             _liveTooltip = liveText;
             _tooltipSecond = (int)Time.unscaledTime;
             _tooltipLabel.richText = _tooltipLabel.parseCtrlCharacters = liveText == null;
             ShowTooltip(liveText?.Invoke() ?? tooltip);
-        });
-        trigger.triggers.Add(enter);
-
-        var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-        exit.callback.AddListener(_ => { if (_tooltipOwner == target) HideTooltip(); });
-        trigger.triggers.Add(exit);
+        };
+        hover.Exit = () => { if (_tooltipOwner == target) HideTooltip(); };
     }
 
     private void ShowTooltip(string text)

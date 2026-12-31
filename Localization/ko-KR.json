@@ -981,6 +981,66 @@
       "value": "초기화"
     },
     {
+      "key": "ui.settings.nav.hud",
+      "value": "HUD"
+    },
+    {
+      "key": "ui.settings.hud.squadTitle",
+      "value": "팀원 상태"
+    },
+    {
+      "key": "ui.settings.hud.squadHint",
+      "value": "내 화면에만 즉시 적용됩니다. 다음 실행 시에도 유지하려면 ‘전역 설정 저장’을 누르세요."
+    },
+    {
+      "key": "ui.settings.hud.showSquad",
+      "value": "왼쪽에 팀원 목록 표시"
+    },
+    {
+      "key": "ui.settings.hud.distance",
+      "value": "팀원과의 거리 표시"
+    },
+    {
+      "key": "ui.settings.hud.healthNumbers",
+      "value": "팀원 체력 수치 표시"
+    },
+    {
+      "key": "ui.settings.hud.scale",
+      "value": "팀원 목록 크기"
+    },
+    {
+      "key": "ui.settings.hud.greenBars",
+      "value": "플레이어 머리 위 녹색 체력 바"
+    },
+    {
+      "key": "ui.settings.hud.chatTitle",
+      "value": "채팅"
+    },
+    {
+      "key": "ui.settings.hud.chatHint",
+      "value": "미리보기를 꺼도 Enter 키로 메시지를 확인할 수 있습니다. 입력 중에는 배경이 조금 어두워집니다."
+    },
+    {
+      "key": "ui.settings.hud.preview",
+      "value": "새 메시지 미리보기"
+    },
+    {
+      "key": "ui.settings.hud.seconds",
+      "value": "미리보기 시간(초)"
+    },
+    {
+      "key": "ui.settings.hud.opacity",
+      "value": "채팅 배경 불투명도"
+    },
+    {
+      "key": "ui.settings.hud.appearanceTitle",
+      "value": "화면 및 네트워크 정보"
+    },
+    {
+      "key": "ui.settings.hud.appearanceHint",
+      "value": "테마를 바꿔도 채팅 색상은 유지됩니다. 오른쪽 위 버전 번호 뒤에 표시할 네트워크 정보를 선택하세요."
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "네트워크"
     },
@@ -1070,7 +1130,7 @@
     },
     {
       "key": "ui.aiSettings.traffic.hint",
-      "value": "제목에 마우스를 올려 AI 통신 내역을 확인하세요. 내 화면의 버전 번호 뒤에 표시할 항목을 선택합니다."
+      "value": "제목에 마우스를 올리면 AI 트래픽 세부 정보가 표시됩니다. 표시 항목은 HUD에서 선택하세요."
     },
     {
       "key": "ui.aiSettings.traffic.overlay",

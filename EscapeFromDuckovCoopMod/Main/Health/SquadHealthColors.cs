@@ -13,13 +13,18 @@ internal static class SquadHealthColors
     [HarmonyPostfix, HarmonyPatch(typeof(HealthBar), "Refresh")]
     private static void Overhead(HealthBar __instance, Image ___fill)
     {
-        var net = NetService.Instance;
-        if (net?.networkStarted != true || !___fill || !__instance.target) return;
-        var actor = __instance.target.TryGetCharacter();
-        if (!actor || actor.Health != __instance.target) return;
-        if (actor == CharacterMainControl.Main ||
-            (actor.GetComponent<RemoteReplicaTag>() && !actor.GetComponent<RemoteAIReplicaTag>() &&
-             net.TryGetPlayerId(actor, out _)))
+        if (___fill && IsPlayerBar(__instance) && CoopAISettings.ActiveGeneral.GreenPlayerHealthBars)
             ___fill.color = Green;
+    }
+
+    internal static bool IsPlayerBar(HealthBar bar)
+    {
+        var net = NetService.Instance;
+        if (net?.networkStarted != true || !bar.target) return false;
+        var actor = bar.target.TryGetCharacter();
+        if (!actor || actor.Health != bar.target) return false;
+        return actor == CharacterMainControl.Main ||
+               (actor.GetComponent<RemoteReplicaTag>() && !actor.GetComponent<RemoteAIReplicaTag>() &&
+                net.TryGetPlayerId(actor, out _));
     }
 }

@@ -7,7 +7,6 @@ namespace EscapeFromDuckovCoopMod;
 public partial class MModUI
 {
     private CanvasGroup _chatGroup;
-    private GameObject _chatInputRow;
     private bool _chatEditing;
     private int _chatOpenedFrame;
     private int _chatCompositionFrame = -2;
@@ -35,8 +34,13 @@ public partial class MModUI
             return;
         }
 
-        if (_chatVisible && (Time.unscaledTime >= _chatAutoHideDeadline || !networkStarted))
-            SetChatVisible(false);
+        if (_chatVisible)
+        {
+            var settings = CoopAISettings.ActiveGeneral;
+            if (!networkStarted || !settings.ShowChatPreview ||
+                Time.unscaledTime - _chatPreviewStarted >= settings.ChatPreviewSeconds)
+                SetChatVisible(false);
+        }
 
         if (!ChatKeyDown() || !ChatAvailable() || !_chatGroup || !string.IsNullOrEmpty(Input.compositionString)) return;
         // Return must remain available to UI controls, including lobby search,
@@ -121,7 +125,10 @@ public partial class MModUI
 
     private void SetChatInteraction(bool editing)
     {
-        if (_chatInputRow) _chatInputRow.SetActive(editing);
+        // Keep the input row in the layout even when the field is hidden.
+        // The bottom of the message viewport must not follow keyboard focus.
+        if (_components?.ChatInput) _components.ChatInput.gameObject.SetActive(editing);
+        SetChatHistoryMode(editing);
         if (_chatGroup) _chatGroup.interactable = _chatGroup.blocksRaycasts = editing;
     }
 
@@ -136,7 +143,10 @@ public partial class MModUI
 
     private void ShowChatTemporarily()
     {
-        SetChatVisible(true);
-        _chatAutoHideDeadline = Time.unscaledTime + ChatAutoHideDelay;
+        // Hiding passive previews must never dismiss an active draft or
+        // prevent received messages from being added to the history.
+        if (_chatEditing) return;
+        _chatPreviewStarted = Time.unscaledTime;
+        SetChatVisible(CoopAISettings.ActiveGeneral.ShowChatPreview);
     }
 }

@@ -25,6 +25,9 @@ internal sealed class SquadHud : MonoBehaviour
     // above, and reserve space for four rescue notices and the bottom HUD.
     private const int Top = 148, Left = 22;
     private const int CompactAt = 9, GroupGap = 7;
+    // Allow 15 teammates at 120%. Larger direct sessions still leave
+    // 168 units for four rescue notices and 190 for the bottom HUD.
+    private const float MaxRosterHeight = 1080 - Top - 8 - 168 - 190;
     // Steam caps the whole room at 16. Direct sessions can have more peers.
     private const int MaxRows = 16;
     private static readonly Color Panel = new Color32(14, 23, 30, 208);
@@ -38,6 +41,7 @@ internal sealed class SquadHud : MonoBehaviour
     private readonly List<(string id, PlayerStatus status, GameObject actor)> _members = new();
     private readonly List<Row> _rows = new();
     private Canvas _canvas;
+    private RectTransform _roster;
     private RectTransform _more;
     private TMP_Text _moreCount;
     private int _overflow;
@@ -53,6 +57,8 @@ internal sealed class SquadHud : MonoBehaviour
             Hide();
             return;
         }
+        var settings = CoopAISettings.ActiveGeneral;
+        if (!settings.ShowSquadHud) { Hide(); return; }
         if (Time.unscaledTime < _nextRefresh) return;
         _nextRefresh = Time.unscaledTime + .15f;
         var main = CharacterMainControl.Main;
@@ -86,20 +92,23 @@ internal sealed class SquadHud : MonoBehaviour
         var compact = shown >= CompactAt;
         var step = compact ? 30 : 40;
         var gap = compact ? GroupGap : 0;
-        var bottom = Top + shown * step + ((shown - 1) / 4) * gap;
+        var bottom = shown * step + ((shown - 1) / 4) * gap;
         ShowOverflow(_members.Count - shown, bottom);
-        _noticeTop = bottom + (_overflow > 0 ? 26 : 0) + 8;
+        var height = bottom + (_overflow > 0 ? 26 : 0);
+        var scale = Mathf.Min(settings.SquadHudScale, MaxRosterHeight / height);
+        if (_roster.localScale.x != scale) _roster.localScale = Vector3.one * scale;
+        _noticeTop = Top + height * scale + 8;
         _visible = this;
         var origin = main.transform.position;
         for (var i = 0; i < shown; i++)
         {
-            if (_rows.Count == i) _rows.Add(new Row(_canvas.transform));
+            if (_rows.Count == i) _rows.Add(new Row(_roster));
             var member = _members[i];
             var row = _rows[i];
             if (!row.Root.gameObject.activeSelf) row.Root.gameObject.SetActive(true);
             row.Root.sizeDelta = new Vector2(282, step - 3);
-            row.Root.anchoredPosition = new Vector2(Left, -Top - step * i - (i / 4) * gap);
-            row.Show(member.id, member.status, member.actor, net.localPlayerStatus?.SceneId, origin, compact);
+            row.Root.anchoredPosition = new Vector2(0, -step * i - (i / 4) * gap);
+            row.Show(member.id, member.status, member.actor, net.localPlayerStatus?.SceneId, origin, compact, settings);
         }
         for (var i = shown; i < _rows.Count; i++)
             if (_rows[i].Root.gameObject.activeSelf) _rows[i].Root.gameObject.SetActive(false);
@@ -125,6 +134,9 @@ internal sealed class SquadHud : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920, 1080);
         scaler.matchWidthOrHeight = 1f;
+        _roster = Rect("Roster", go.transform, Vector2.zero, Vector2.zero);
+        _roster.anchorMin = _roster.anchorMax = _roster.pivot = new Vector2(0, 1);
+        _roster.anchoredPosition = new Vector2(Left, -Top);
         go.SetActive(true);
     }
 
@@ -140,14 +152,14 @@ internal sealed class SquadHud : MonoBehaviour
         if (!_more)
         {
             var size = new Vector2(68, 23);
-            _more = Rect("More", _canvas.transform, size, Vector2.zero);
+            _more = Rect("More", _roster, size, Vector2.zero);
             _more.anchorMin = _more.anchorMax = _more.pivot = new Vector2(0, 1);
             var panel = _more.gameObject.AddComponent<Image>();
             MModUI.StyleToggleBoxImage(panel, Panel);
             panel.raycastTarget = false;
             _moreCount = Text("Count", _more, "", 16, Color.white, size, Vector2.zero, TextAlignmentOptions.Midline);
         }
-        _more.anchoredPosition = new Vector2(Left, -top);
+        _more.anchoredPosition = new Vector2(0, -top);
         _moreCount.text = "+" + count;
         _more.gameObject.SetActive(true);
     }
@@ -168,12 +180,14 @@ internal sealed class SquadHud : MonoBehaviour
 
     private sealed class Row
     {
+        private const int NameWidth = 116, NameCenter = -52;
+        private const int StatusWidth = 72, StatusCenter = 47, DistanceWidth = 46;
         internal readonly RectTransform Root;
         private readonly TMP_Text _name, _value, _distance;
         private readonly Image _panel, _fill, _crossX, _crossY;
         private static readonly Color Muted = new Color32(191, 205, 215, 255);
         private (string state, string language, int amount, int max) _last;
-        private bool _compact;
+        private bool _compact, _showDistance, _showHealthNumbers;
         private string _sourceName;
         private int _meters = -1;
 
@@ -186,10 +200,10 @@ internal sealed class SquadHud : MonoBehaviour
             _panel.raycastTarget = false;
             _crossX = Bar(Root, "Cross", 14, 4, -126);
             _crossY = Bar(Root, "Cross", 4, 14, -126);
-            _name = Label("Name", 18, 116, -52, TextAlignmentOptions.MidlineLeft);
+            _name = Label("Name", 18, NameWidth, NameCenter, TextAlignmentOptions.MidlineLeft);
             _name.fontStyle = FontStyles.Bold;
-            _value = Label("Status", 16, 72, 47, TextAlignmentOptions.MidlineRight);
-            _distance = Label("Distance", 15, 46, 110, TextAlignmentOptions.MidlineRight);
+            _value = Label("Status", 16, StatusWidth, StatusCenter, TextAlignmentOptions.MidlineRight);
+            _distance = Label("Distance", 15, DistanceWidth, 110, TextAlignmentOptions.MidlineRight);
             _distance.color = Muted;
             var track = Bar(Root, "Track", 242, 3, 11, -10);
             track.color = new Color32(220, 232, 244, 53);
@@ -221,11 +235,15 @@ internal sealed class SquadHud : MonoBehaviour
             return text;
         }
 
-        internal void Show(string id, PlayerStatus status, GameObject actor, string scene, Vector3 origin, bool compact)
+        internal void Show(string id, PlayerStatus status, GameObject actor, string scene, Vector3 origin,
+            bool compact, CoopGeneralSettings settings)
         {
-            if (_compact != compact)
+            if (_compact != compact || _showDistance != settings.ShowSquadDistance ||
+                _showHealthNumbers != settings.ShowSquadHealthNumbers)
             {
                 _compact = compact;
+                _showDistance = settings.ShowSquadDistance;
+                _showHealthNumbers = settings.ShowSquadHealthNumbers;
                 _panel.color = compact ? CompactPanel : Panel;
                 _last = default;
             }
@@ -237,7 +255,7 @@ internal sealed class SquadHud : MonoBehaviour
                 _name.text = name.Trim().Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
             }
             var sameArea = status.IsInGame && !string.IsNullOrEmpty(scene) && scene == status.SceneId;
-            var meters = sameArea && actor && actor.activeInHierarchy
+            var meters = _showDistance && sameArea && actor && actor.activeInHierarchy
                 ? Mathf.RoundToInt(Vector3.Distance(actor.transform.position, origin)) : -1;
             if (_meters != meters)
             {
@@ -274,13 +292,21 @@ internal sealed class SquadHud : MonoBehaviour
                 var cross = !_compact || state is "down" or "revivable";
                 _crossX.enabled = cross;
                 _crossY.rectTransform.sizeDelta = cross ? new Vector2(4, 14) : new Vector2(3, 12);
+
+                // Reclaim hidden columns for long names. A rescue countdown
+                // always gets its own column, even when HP numbers are off.
+                var shift = _showDistance ? 0 : DistanceWidth + 4;
+                var extra = shift + (state == "hp" && !_showHealthNumbers ? StatusWidth + 5 : 0);
+                _name.rectTransform.sizeDelta = new Vector2(NameWidth + extra, 24);
+                _name.rectTransform.anchoredPosition = new Vector2(NameCenter + extra * .5f, 1.5f);
+                _value.rectTransform.anchoredPosition = new Vector2(StatusCenter + shift, 1.5f);
             }
             _last = next;
             _crossX.color = _crossY.color = _fill.color = _value.color = color;
             _fill.rectTransform.localScale = new Vector3(max > 0 ? Mathf.Clamp01((float)amount / max) : 0, 1, 1);
             _value.text = state switch
             {
-                "hp" => $"{amount}/{max}",
+                "hp" => _showHealthNumbers ? $"{amount}/{max}" : "",
                 "down" => CoopLocalization.Get("ui.squad.down", amount),
                 _ => CoopLocalization.Get("ui.squad." + state)
             };

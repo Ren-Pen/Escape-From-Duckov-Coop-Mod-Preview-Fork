@@ -981,6 +981,66 @@
       "value": "Zurücksetzen"
     },
     {
+      "key": "ui.settings.nav.hud",
+      "value": "HUD"
+    },
+    {
+      "key": "ui.settings.hud.squadTitle",
+      "value": "Teamstatus"
+    },
+    {
+      "key": "ui.settings.hud.squadHint",
+      "value": "Änderungen gelten sofort und nur für dich. Mit „Globale Einstellungen speichern“ bleiben sie nach dem Neustart erhalten."
+    },
+    {
+      "key": "ui.settings.hud.showSquad",
+      "value": "Teamliste links anzeigen"
+    },
+    {
+      "key": "ui.settings.hud.distance",
+      "value": "Entfernung zum Team"
+    },
+    {
+      "key": "ui.settings.hud.healthNumbers",
+      "value": "LP als Zahlen anzeigen"
+    },
+    {
+      "key": "ui.settings.hud.scale",
+      "value": "Größe der Teamliste"
+    },
+    {
+      "key": "ui.settings.hud.greenBars",
+      "value": "Grüne LP-Balken über Köpfen"
+    },
+    {
+      "key": "ui.settings.hud.chatTitle",
+      "value": "Chat"
+    },
+    {
+      "key": "ui.settings.hud.chatHint",
+      "value": "Auch ohne Vorschau öffnet die Eingabetaste den Chat. Beim Tippen wird der Hintergrund dunkler."
+    },
+    {
+      "key": "ui.settings.hud.preview",
+      "value": "Nachrichtenvorschau"
+    },
+    {
+      "key": "ui.settings.hud.seconds",
+      "value": "Vorschauzeit (Sek.)"
+    },
+    {
+      "key": "ui.settings.hud.opacity",
+      "value": "Deckkraft im Chat"
+    },
+    {
+      "key": "ui.settings.hud.appearanceTitle",
+      "value": "Oberfläche und Netzwerk"
+    },
+    {
+      "key": "ui.settings.hud.appearanceHint",
+      "value": "Das Design ändert die Chatfarben nicht. Wähle die Netzwerkdaten neben der Versionsnummer oben rechts."
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "Netzwerk"
     },
@@ -1070,7 +1130,7 @@
     },
     {
       "key": "ui.aiSettings.traffic.hint",
-      "value": "Für KI-Details den Mauszeiger über den Titel bewegen. Wähle die Angaben neben deiner Versionsnummer."
+      "value": "Bewege die Maus über den Titel für Details zum KI-Datenverkehr. Wähle die angezeigten Werte unter HUD."
     },
     {
       "key": "ui.aiSettings.traffic.overlay",

@@ -981,6 +981,66 @@
       "value": "Redefinir"
     },
     {
+      "key": "ui.settings.nav.hud",
+      "value": "HUD"
+    },
+    {
+      "key": "ui.settings.hud.squadTitle",
+      "value": "Estado da equipe"
+    },
+    {
+      "key": "ui.settings.hud.squadHint",
+      "value": "Os ajustes valem só para você e têm efeito imediato. Clique em “Salvar configurações globais” para mantê-los ao reiniciar."
+    },
+    {
+      "key": "ui.settings.hud.showSquad",
+      "value": "Equipe à esquerda"
+    },
+    {
+      "key": "ui.settings.hud.distance",
+      "value": "Distância dos colegas"
+    },
+    {
+      "key": "ui.settings.hud.healthNumbers",
+      "value": "Vida em números"
+    },
+    {
+      "key": "ui.settings.hud.scale",
+      "value": "Escala da lista da equipe"
+    },
+    {
+      "key": "ui.settings.hud.greenBars",
+      "value": "Barras verdes sobre jogadores"
+    },
+    {
+      "key": "ui.settings.hud.chatTitle",
+      "value": "Chat"
+    },
+    {
+      "key": "ui.settings.hud.chatHint",
+      "value": "Mesmo sem prévias, pressione Enter para ler as mensagens. O fundo escurece um pouco ao digitar."
+    },
+    {
+      "key": "ui.settings.hud.preview",
+      "value": "Prévia de novas mensagens"
+    },
+    {
+      "key": "ui.settings.hud.seconds",
+      "value": "Duração da prévia (s)"
+    },
+    {
+      "key": "ui.settings.hud.opacity",
+      "value": "Opacidade do fundo"
+    },
+    {
+      "key": "ui.settings.hud.appearanceTitle",
+      "value": "Interface e rede"
+    },
+    {
+      "key": "ui.settings.hud.appearanceHint",
+      "value": "O tema não altera as cores do chat. Escolha os dados de rede exibidos após a versão no canto superior direito."
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "Rede"
     },
@@ -1070,7 +1130,7 @@
     },
     {
       "key": "ui.aiSettings.traffic.hint",
-      "value": "Passe o mouse sobre o título para ver o tráfego de IA. Escolha o que aparece após a versão na sua tela."
+      "value": "Passe o mouse sobre o título para ver detalhes do tráfego da IA. Escolha os dados exibidos em HUD."
     },
     {
       "key": "ui.aiSettings.traffic.overlay",

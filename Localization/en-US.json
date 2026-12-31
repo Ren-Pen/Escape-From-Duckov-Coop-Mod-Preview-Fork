@@ -981,6 +981,66 @@
       "value": "Reset"
     },
     {
+      "key": "ui.settings.nav.hud",
+      "value": "HUD"
+    },
+    {
+      "key": "ui.settings.hud.squadTitle",
+      "value": "Squad status"
+    },
+    {
+      "key": "ui.settings.hud.squadHint",
+      "value": "Changes apply immediately to your screen only. Click “Save global settings” to keep them after restart."
+    },
+    {
+      "key": "ui.settings.hud.showSquad",
+      "value": "Show squad list on left"
+    },
+    {
+      "key": "ui.settings.hud.distance",
+      "value": "Show squad distance"
+    },
+    {
+      "key": "ui.settings.hud.healthNumbers",
+      "value": "Show HP numbers"
+    },
+    {
+      "key": "ui.settings.hud.scale",
+      "value": "Squad list scale"
+    },
+    {
+      "key": "ui.settings.hud.greenBars",
+      "value": "Green overhead HP bars"
+    },
+    {
+      "key": "ui.settings.hud.chatTitle",
+      "value": "Chat"
+    },
+    {
+      "key": "ui.settings.hud.chatHint",
+      "value": "Press Enter to read messages even with previews off. The background darkens as you type."
+    },
+    {
+      "key": "ui.settings.hud.preview",
+      "value": "Preview new messages"
+    },
+    {
+      "key": "ui.settings.hud.seconds",
+      "value": "Preview duration (s)"
+    },
+    {
+      "key": "ui.settings.hud.opacity",
+      "value": "Chat background opacity"
+    },
+    {
+      "key": "ui.settings.hud.appearanceTitle",
+      "value": "Interface and network"
+    },
+    {
+      "key": "ui.settings.hud.appearanceHint",
+      "value": "Themes don’t change chat colors. Choose which network stats appear after the version in the top right."
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "Network"
     },
@@ -1070,7 +1130,7 @@
     },
     {
       "key": "ui.aiSettings.traffic.hint",
-      "value": "Hover over the title for AI traffic details. Choose what appears after the version on your screen."
+      "value": "Hover over the title for AI traffic details. Choose which stats to display under HUD."
     },
     {
       "key": "ui.aiSettings.traffic.overlay",

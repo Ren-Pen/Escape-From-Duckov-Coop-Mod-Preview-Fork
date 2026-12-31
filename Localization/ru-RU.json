@@ -981,6 +981,66 @@
       "value": "Сброс"
     },
     {
+      "key": "ui.settings.nav.hud",
+      "value": "HUD"
+    },
+    {
+      "key": "ui.settings.hud.squadTitle",
+      "value": "Состояние отряда"
+    },
+    {
+      "key": "ui.settings.hud.squadHint",
+      "value": "Изменения сразу видны только вам. Нажмите «Сохранить глобальные настройки», чтобы сохранить их после перезапуска."
+    },
+    {
+      "key": "ui.settings.hud.showSquad",
+      "value": "Список отряда слева"
+    },
+    {
+      "key": "ui.settings.hud.distance",
+      "value": "Расстояние до союзников"
+    },
+    {
+      "key": "ui.settings.hud.healthNumbers",
+      "value": "Здоровье в цифрах"
+    },
+    {
+      "key": "ui.settings.hud.scale",
+      "value": "Масштаб списка отряда"
+    },
+    {
+      "key": "ui.settings.hud.greenBars",
+      "value": "Зелёные полоски над головой"
+    },
+    {
+      "key": "ui.settings.hud.chatTitle",
+      "value": "Чат"
+    },
+    {
+      "key": "ui.settings.hud.chatHint",
+      "value": "Даже без предпросмотра можно открыть чат клавишей Enter. При вводе текста фон слегка темнеет."
+    },
+    {
+      "key": "ui.settings.hud.preview",
+      "value": "Предпросмотр сообщений"
+    },
+    {
+      "key": "ui.settings.hud.seconds",
+      "value": "Время показа (с)"
+    },
+    {
+      "key": "ui.settings.hud.opacity",
+      "value": "Непрозрачность фона чата"
+    },
+    {
+      "key": "ui.settings.hud.appearanceTitle",
+      "value": "Интерфейс и сеть"
+    },
+    {
+      "key": "ui.settings.hud.appearanceHint",
+      "value": "Тема не влияет на цвета чата. Выберите сетевые показатели для отображения после номера версии вверху справа."
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "Сеть"
     },
@@ -1070,7 +1130,7 @@
     },
     {
       "key": "ui.aiSettings.traffic.hint",
-      "value": "Наведите курсор на заголовок, чтобы увидеть трафик ИИ. Выберите данные рядом с номером версии на своём экране."
+      "value": "Наведите курсор на заголовок, чтобы увидеть данные о трафике ИИ. Выберите показатели в разделе HUD."
     },
     {
       "key": "ui.aiSettings.traffic.overlay",

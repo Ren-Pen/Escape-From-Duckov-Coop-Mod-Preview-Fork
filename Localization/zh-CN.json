@@ -981,6 +981,66 @@
       "value": "重置"
     },
     {
+      "key": "ui.settings.nav.hud",
+      "value": "HUD"
+    },
+    {
+      "key": "ui.settings.hud.squadTitle",
+      "value": "队友状态"
+    },
+    {
+      "key": "ui.settings.hud.squadHint",
+      "value": "仅影响自己的画面。调整立即生效，点击「保存全局设置」后下次启动仍有效。"
+    },
+    {
+      "key": "ui.settings.hud.showSquad",
+      "value": "显示左侧队友列表"
+    },
+    {
+      "key": "ui.settings.hud.distance",
+      "value": "显示队友距离"
+    },
+    {
+      "key": "ui.settings.hud.healthNumbers",
+      "value": "显示队友血量数值"
+    },
+    {
+      "key": "ui.settings.hud.scale",
+      "value": "队友列表缩放"
+    },
+    {
+      "key": "ui.settings.hud.greenBars",
+      "value": "玩家头顶血条改为绿色"
+    },
+    {
+      "key": "ui.settings.hud.chatTitle",
+      "value": "聊天"
+    },
+    {
+      "key": "ui.settings.hud.chatHint",
+      "value": "关闭预览后仍可按回车查看消息。输入时背景会稍微加深。"
+    },
+    {
+      "key": "ui.settings.hud.preview",
+      "value": "自动预览新消息"
+    },
+    {
+      "key": "ui.settings.hud.seconds",
+      "value": "预览时长（秒）"
+    },
+    {
+      "key": "ui.settings.hud.opacity",
+      "value": "聊天背景不透明度"
+    },
+    {
+      "key": "ui.settings.hud.appearanceTitle",
+      "value": "界面与网络信息"
+    },
+    {
+      "key": "ui.settings.hud.appearanceHint",
+      "value": "界面主题不会影响聊天颜色。可选择右上角版本号后显示的网络数据。"
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "网络"
     },
@@ -1070,7 +1130,7 @@
     },
     {
       "key": "ui.aiSettings.traffic.hint",
-      "value": "悬停标题查看 AI 流量明细。下方选项决定版本号后显示哪些数据，仅对自己生效。"
+      "value": "悬停标题查看 AI 流量明细。可在 HUD 中选择要显示的网络数据。"
     },
     {
       "key": "ui.aiSettings.traffic.overlay",
@@ -1478,7 +1538,7 @@
     },
     {
       "key": "ui.settings.themeMode.desc",
-      "value": "本地切换联机面板的白色、黑色或春节主题。"
+      "value": "切换本机联机面板的主题。"
     },
     {
       "key": "ui.settings.theme.white",

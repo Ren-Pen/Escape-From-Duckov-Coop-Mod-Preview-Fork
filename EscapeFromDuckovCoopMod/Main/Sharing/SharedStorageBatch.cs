@@ -9,6 +9,7 @@ namespace EscapeFromDuckovCoopMod;
 internal sealed class SharedStorageBatch : IDisposable
 {
     [ThreadStatic] private static Inventory _active;
+    [ThreadStatic] private static SharedStorageBatch _refreshing;
     private static readonly FieldInfo Sorted = AccessTools.Field(typeof(Inventory), "onInventorySorted");
     private static readonly MethodInfo RefreshCapacity = AccessTools.Method(typeof(Duckov.UI.InventoryDisplay), "RefreshCapacityText");
     private readonly Inventory _inventory;
@@ -31,6 +32,11 @@ internal sealed class SharedStorageBatch : IDisposable
 
     internal void Changed() => _changed++;
     internal bool Matched(int slot) => _matched != null && _matched[slot];
+
+    // ApplySnapshot can mutate an existing item without changing its reference.
+    // Expose the match result only during the synchronous display notification.
+    internal static bool AppliedInPlace(Inventory inventory, int slot) =>
+        _refreshing != null && ReferenceEquals(_refreshing._inventory, inventory) && !_refreshing.Matched(slot);
 
     // Compare the exact wire representation, including nested items, wear and
     // mod data. Only the top-level local search flag is irrelevant to storage.
@@ -146,7 +152,13 @@ internal sealed class SharedStorageBatch : IDisposable
         // exception inside the game's native sort.
         _inventory.Loading = false;
         if (!_remote || _changed > 0) _inventory.RecalculateWeight();
-        if (_remote && (_moved > 0 || _changed > 0)) RefreshDisplays(_inventory);
+        if (_remote && (_moved > 0 || _changed > 0))
+        {
+            var previous = _refreshing;
+            _refreshing = this;
+            try { RefreshDisplays(_inventory); }
+            finally { _refreshing = previous; }
+        }
         CoopSessionLog.Write("StorageBatch", $"action={(_remote ? "apply" : "sort")} capacity={_inventory.Capacity} " +
                   $"reused={_reused} swaps={_moved} changed={_changed} ms={_timer.Elapsed.TotalMilliseconds:F1}");
     }
