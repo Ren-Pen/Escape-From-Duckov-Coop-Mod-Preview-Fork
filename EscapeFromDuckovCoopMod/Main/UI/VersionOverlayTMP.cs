@@ -13,7 +13,7 @@ namespace EscapeFromDuckovCoopMod
         // 参考分辨率 & 基础参数（和你原先 IMGUI 一致）
         public Vector2 referenceResolution = new Vector2(1920f, 1080f);
         public float basePadding = 14f;
-        public float baseFontSize = 17f;
+        public float baseFontSize = 16f;
 
         // 渐变流动速度：越小越慢（0.02~0.08 比较舒服）
         [Range(0f, 1f)] public float gradientSpeed = 0.06f;
@@ -68,7 +68,7 @@ namespace EscapeFromDuckovCoopMod
             {
                 _greetingLanguage = language;
                 var greeting = festival ? CoopLocalization.Get("ui.version.newYear") + " · " : "";
-                _label.text = greeting + BuildInfo.Name + (string.IsNullOrEmpty(BuildInfo.ModVersion) ? "" : $" v{BuildInfo.ModVersion}");
+                _label.text = greeting + BuildInfo.DisplayName;
                 _flow.coloredCharacterCount = festival ? -1 : BuildInfo.Name.Length;
                 _flow.gradient = MakeVersionGradient(festival);
                 _root.sizeDelta = _label.GetPreferredValues(_label.text);

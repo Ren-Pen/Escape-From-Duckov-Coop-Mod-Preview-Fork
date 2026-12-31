@@ -1,187 +1,60 @@
-<div align="center">
-
-# 🦆 逃离鸭科夫联机模组 · 正式版
-
-**让《逃离鸭科夫》的单人冒险变成可以和朋友一起探索、战斗与撤离的合作体验。**
-
-[![Version](https://img.shields.io/badge/Version-1.4.8.1-2ea44f?style=flat-square)](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/releases/tag/v1.4.8.1)
-[![Steam Workshop](https://img.shields.io/badge/Steam-创意工坊-1b2838?style=flat-square&logo=steam)](https://steamcommunity.com/sharedfiles/filedetails/?id=3591341282)
-[![Stars](https://img.shields.io/github/stars/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview?style=flat-square&logo=github)](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/stargazers)
-[![Forks](https://img.shields.io/github/forks/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview?style=flat-square&logo=github)](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/network/members)
-[![Issues](https://img.shields.io/github/issues/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview?style=flat-square&logo=github)](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/issues)
-[![Last Commit](https://img.shields.io/github/last-commit/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview?style=flat-square&logo=github)](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/commits/master)
-[![License](https://img.shields.io/badge/License-Modified%20AGPL--3.0-blue?style=flat-square)](LICENSE.txt)
-
-**[Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3591341282)** · **[更新记录](CHANGELOG.md)** · **[问题反馈](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/issues)**
-
-[English](README_EN.md) | **简体中文**
-
-</div>
-
 > [!IMPORTANT]
-> 当前发布版本为 **1.4.8.1 正式版**，修复读档后联机面板鼠标隐藏、点击穿透为角色开火的问题，内部版本为 **1.4.8.1**。
-> 从 [GitHub Release](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/releases/tag/v1.4.8.1) 下载完整包，解压到联机 Mod 目录。主机和所有客机须统一更新至本次修复包。
-> 扩展槽位和自定义格子模组可能出现额外异常，如遇问题请自行排查、辨别相关模组。
+> **这是第三方维护的非官方修改版（Unofficial）。** 本分支的版本号、安装包和更新说明均由本分支独立发布。
+>
+> **原作者及原版仓库** [Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview)
 
-## 📖 项目简介
+# EscapeFromDuckovCoopMod Unofficial-v1.0.0 (base on v1.5.4-pre)
 
-**Escape From Duckov Coop Mod** 是为《逃离鸭科夫》（Escape From Duckov）开发的联机合作模组。项目专注于同步玩家、AI、战斗、场景交互与战利品等核心游戏状态，让原本的单人流程能够与朋友共同体验。
+[下载玩家包](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/download/Unofficial-v1.0.0/EscapeFromDuckovCoopMod-Unofficial-v1.0.0-Player.zip) · [发布说明与源码](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/tag/Unofficial-v1.0.0) · [English](README_EN.md)
 
-| 项目 | 当前信息 |
+## 和原版有什么区别
+
+本分支从原版 [v1.5.4-pre（49da11d）](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/commit/49da11d02506194a3d112efda2baadaa49091999) 分出。**Unofficial-v1.0.0** 是本分支的首个发布版本，联机协议仍使用原版版本号。
+
+| 功能 | 本分支的改动 |
 | --- | --- |
-| 发布版本 | **1.4.8.1** |
-| 内部版本 | **1.4.8.1** |
-| 发布状态 | **正式版** |
-| 发布渠道 | [GitHub Release](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/releases/tag/v1.4.8.1) |
-| 创意工坊 ID | `3591341282` |
-| 联机方式 | 局域网 / 在线联机 |
-| 构建目标 | .NET Standard 2.1 |
+| 小队标记 | 在场景和地图上按中键标记。场景标记可以识别敌人、掉落物和可交互对象，显示名称和距离。队友可以回应，标记也可以同步显示在聊天里。 |
+| 队友状态与救援 | 新增队友列表，显示血量、距离和倒地状态。玩家头顶血条改为绿色，个人面板保留原色。被救者能看到救援进度，施救期间暂停倒地倒计时。 |
+| 聊天与 HUD | 调整回车输入和菜单焦点，聊天记录固定在输入框上方。联机设置新增 HUD 页，可调整队友列表、标记、时间戳和聊天背景透明度。 |
+| Steam 联机 | 房间列表增加搜索和好友筛选，改进刷新与重连。调整双人局 AI 快照和共享基地装备数据的压缩策略，按 F10 可记录发送队列和命中往返耗时。 |
+| 共享仓库与基地 | 分类筛选时按变化更新仓库。修复「全部存入」后背包显示滞后，满仓时将剩余物品转入主机自提柜。改进客机商店补货、任务查看、睡觉调时和取消传送投票。 |
+| 其他模组兼容 | 针对击杀提示重复、地图漏标或重复显示玩家、主机建筑升级等待等问题做了兼容处理。装有物品等级模组时，掉落物标记可沿用其等级规则。第三方模组需另行安装。 |
 
-## ✨ 功能概览
+## 安装与联机
 
-| 模块 | 已支持内容 |
+1. 主机和客机均需启用 [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) 和 [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491)。如果已订阅创意工坊的原版联机模组，请停用原版本体，保留这两项前置。
+2. 从 [本次发布](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/tag/Unofficial-v1.0.0) 的 **Assets** 下载 `EscapeFromDuckovCoopMod-Unofficial-v1.0.0-Player.zip`。普通玩家只需下载这一个压缩包。
+3. 退出游戏，备份存档和旧版配置。在 Steam 库中右键《逃离鸭科夫》，选择「管理 → 浏览本地文件」，打开 `Duckov_Data\Mods`。若没有 `Mods` 文件夹，请新建一个。
+4. 将旧版联机模组移到 `Mods` 目录以外。把压缩包里的整个 `联机Mod1` 文件夹解压到 `Mods` 下，确认路径为 `Duckov_Data\Mods\联机Mod1\info.ini`。升级时可将旧版的 `Config` 文件夹复制回来。
+5. 启动游戏，在模组管理中只启用一份联机模组，确认右上角显示 **Unofficial-v1.0.0**。全员使用同一份玩家包。共享模式还会核对已启用的模组和 DLL，单看 `1.5.4-pre` 无法判断两端是否一致。
+6. 独立合作模式下，所有人先载入各自已完成教程并进入过地堡的存档，再创建或加入房间。共享合作模式可从主菜单进入。
+
+## 标记常用操作
+
+| 默认操作 | 效果 |
 | --- | --- |
-| 👥 玩家同步 | 位置、动作、外观、装备、血量与玩家名称 |
-| 🤖 AI 同步 | 敌人生成、移动、状态、受伤、死亡与血条 |
-| ⚔️ 战斗同步 | 枪械、近战、投掷物、伤害与属性效果 |
-| 📦 战利品同步 | 掉落物、战利品箱、拾取与场景容器 |
-| 🗺️ 场景同步 | 门、可破坏物、付费交互、抽奖装置与挑战触发器 |
-| 🚙 载具同步 | 载具状态、乘坐、控制权与加油状态 |
-| 🎮 联机流程 | 房间版本校验、地图切换投票、重连与死亡观战 |
-| 🖥️ 联机界面 | 房间管理、同步设置、状态提示与主题界面 |
+| 单击 / 双击中键 | 标记目标或位置 / 标记危险 |
+| 对准队友的标记，点按 / 长按中键 | 回复收到 / 拒绝 |
+| Z | 回复最近一条可见的队友标记 |
+| Del | 撤销自己最近一条可见标记 |
 
-## 🚀 快速开始
+主机和客机都可以在「联机设置 → HUD」中调整自己的标记键、快捷回复键、提示音和显示时长。
 
-普通玩家无需下载源码或手动编译：
+## 编译与排查
 
-1. 使用上方 GitHub 完整包，解压到联机 Mod 目录；也可在 [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3591341282) 订阅，联机前确认实际版本一致。
-2. 启动游戏，并在模组管理界面中启用本模组。
-3. 确认所有参与联机的玩家使用相同版本。
-4. 独立合作模式：主机和客机都须先载入各自已完成新手教程、进入过地堡的当前存档，再创建或加入房间；不能在主菜单连接。共享合作模式保留主菜单入口。
-5. 由一名玩家创建联机房间，其他玩家加入后即可开始游戏。
+安装游戏和支持 .NET Standard 2.1 的 .NET SDK 后，在仓库根目录打开 PowerShell，将下方路径换成游戏根目录。
 
-需要自行构建或参与开发时，请继续阅读下方的编译指南。
-
-## 🛠️ 编译指南
-
-### 前置要求
-
-- Visual Studio 2019 或更高版本
-- 支持 .NET Standard 2.1 的 .NET SDK
-- 已安装《逃离鸭科夫》
-
-### 1. 配置游戏路径
-
-首次编译前，需要设置游戏根目录环境变量 `DUCKOV_GAME_DIRECTORY`。
-
-#### 自动配置（推荐）
-
-1. 双击项目根目录中的 `SetEnvVars_Permanent.bat`。
-2. 按提示输入游戏文件夹的完整路径，例如：
-
-   ```text
-   C:\Steam\steamapps\common\Escape from Duckov
-   ```
-
-3. 脚本会写入当前用户的永久环境变量。
-4. 完全关闭并重新打开 Visual Studio 或命令行，使变量生效。
-
-#### 手动配置
-
-在 Windows 的“环境变量”设置中新增用户变量：
-
-```text
-变量名：DUCKOV_GAME_DIRECTORY
-变量值：游戏根目录的完整路径
+```powershell
+$env:DUCKOV_GAME_DIRECTORY = 'C:\Steam\steamapps\common\Escape from Duckov'
+dotnet build EscapeFromDuckovCoopMod.sln -c Release "-p:DUCKOV_MODS_DIRECTORY=$PWD\build\Mods"
 ```
 
-### 2. 准备依赖
+项目从 `Duckov_Data\Managed` 和仓库的 `Shared` 目录引用程序集。上面的命令将联机模组 DLL、语言文件和救援音效复制到 `build\Mods\联机Mod1`。手动组装玩家包时，将 `packaging/info.ini` 和两份许可证放到该目录，将 `EscapeFromDuckovCoopMod/Assets/*.png` 放到该目录下的 `Assets` 文件夹。
 
-确认 `Shared` 文件夹中包含以下依赖：
+排查问题时请注明游戏与分支版本、主客机身份和复现步骤。日志位于 `%USERPROFILE%\AppData\LocalLow\TeamSoda\Duckov\CoopLogs`。本次运行记录在 `latest.log`，上次运行记录在 `previous.log`。
 
-- `0Harmony.dll`
-- `LiteNetLib.dll`
+## 致谢与许可
 
-游戏自身的程序集会根据 `DUCKOV_GAME_DIRECTORY` 自动从 `Duckov_Data\Managed` 目录引用。
+感谢原作者团队、核心开发者 **Neko17**、负责功能开发与优化的 **Prototype-alpha** 和所有参与联机测试的玩家。项目使用 [Harmony](https://github.com/pardeike/Harmony) 与 [LiteNetLib](https://github.com/RevenantX/LiteNetLib)。
 
-### 3. 编译项目
-
-1. 打开 `EscapeFromDuckovCoopMod.sln`。
-2. 选择 `Release` 配置。
-3. 生成解决方案。
-
-编译输出位于 `EscapeFromDuckovCoopMod/bin/Release/`。
-
-### 常见问题
-
-<details>
-<summary><strong>编译时提示找不到游戏 DLL</strong></summary>
-
-确认 `DUCKOV_GAME_DIRECTORY` 指向游戏根目录，而不是 `Duckov_Data` 或 `Managed` 子目录；设置后需要重新打开 Visual Studio。
-
-</details>
-
-<details>
-<summary><strong>如何确认环境变量已经生效</strong></summary>
-
-在新的命令提示符窗口中执行：
-
-```bat
-echo %DUCKOV_GAME_DIRECTORY%
-```
-
-</details>
-
-<details>
-<summary><strong>游戏路径中包含空格或括号</strong></summary>
-
-配置脚本支持包含空格和括号的路径，例如 `Program Files (x86)`，直接输入完整路径即可。
-
-</details>
-
-## 🤝 参与与反馈
-
-欢迎通过 [Issues](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/issues) 报告问题，或在 [Discussions](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/discussions) 中交流建议。
-
-提交问题时，建议附上以下信息：
-
-- 模组版本与游戏版本
-- 主机或客户端身份
-- 问题复现步骤
-- 相关日志、截图或视频
-
-联机专用日志位于游戏存档目录下的 `CoopLogs` 文件夹。Windows 默认路径为 `%USERPROFILE%\AppData\LocalLow\TeamSoda\Duckov\CoopLogs`；`latest.log` 记录本次运行，`previous.log` 保留上一次运行。每次启动游戏轮换覆盖，只保留这两份日志。
-
-## 💡 致谢
-
-特别感谢以下开发者和测试者对项目的支持：
-
-- **Neko17** — 核心开发
-- **Prototype-alpha** — 功能开发与优化
-- **所有参与调试与联机测试的朋友们**
-
-本项目使用了以下开源项目：
-
-- [HarmonyLib](https://github.com/pardeike/Harmony) — 运行时代码修改框架
-- [LiteNetLib](https://github.com/RevenantX/LiteNetLib) — UDP 网络库
-
-## 📄 许可证
-
-本项目使用基于 **AGPL-3.0 修改的协议**发布。使用或分发衍生作品前，请完整阅读许可证文件：
-
-- [LICENSE.txt](LICENSE.txt) — 完整许可证文本
-- [LICENSE_RESTRICTIONS.txt](LICENSE_RESTRICTIONS.txt) — 额外限制说明
-
-主要要求包括：
-
-- ❌ 禁止商业用途
-- ❌ 禁止私有服务器闭源使用
-- ✅ 必须署名原作者
-
----
-
-<div align="center">
-
-**如果这个项目对你有帮助，欢迎点亮一个 ⭐ Star。**
-
-</div>
+本分支保留原项目的 [LICENSE.txt](LICENSE.txt) 和 [LICENSE_RESTRICTIONS.txt](LICENSE_RESTRICTIONS.txt)。使用或分发前请阅读这两份文件。

@@ -1,187 +1,60 @@
-# 🦆 Escape From Duckov Coop Mod
+> [!IMPORTANT]
+> **This is an unofficial, independently maintained fork.** Its version numbers, packages and release notes are maintained here.
+>
+> **Original author and repository** [Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview)
 
-[![License](https://img.shields.io/badge/License-Modified%20AGPL--3.0-blue.svg)](LICENSE.txt)
-[![Steam Workshop](https://img.shields.io/badge/Steam-Workshop-blue.svg)](https://steamcommunity.com/sharedfiles/filedetails/?id=3591341282)
+# EscapeFromDuckovCoopMod Unofficial-v1.0.0 (base on v1.5.4-pre)
 
-English | **[简体中文](README.md)**
+[Download the player package](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/download/Unofficial-v1.0.0/EscapeFromDuckovCoopMod-Unofficial-v1.0.0-Player.zip) · [Release notes and source](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/tag/Unofficial-v1.0.0) · [简体中文](README.md)
 
-The current stable release is **1.4.8.1**. The internal version is **1.4.8.1**.
+## What changed from the original
 
-This release fixes the co-op panel leaving the cursor hidden and allowing clicks to fire the character's weapon after loading a save. Download the complete package from [GitHub Release](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/releases/tag/v1.4.8.1), extract it into the co-op mod folder, and update the host and every client together.
+This fork started from [v1.5.4-pre at 49da11d](https://github.com/Mr-sans-and-InitLoader-s-team/Escape-From-Duckov-Coop-Mod-Preview/commit/49da11d02506194a3d112efda2baadaa49091999). **Unofficial-v1.0.0** is the fork's first release. The multiplayer handshake still uses the upstream version number.
 
-Mods that add equipment slots or custom inventory cells may cause additional issues. If problems occur, please isolate the involved mods to identify the cause.
+| Area | Changes in this fork |
+| --- | --- |
+| Squad pings | Middle-click in the world or on the map. World pings can identify enemies, dropped items and interactive objects. Teammates can respond, and pings can appear in chat. |
+| Squad status and rescue | A squad list shows health, distance and downed status. Overhead player health bars are green. Your personal HUD keeps its original color. Downed players see rescue progress and their countdown pauses during a rescue. |
+| Chat and HUD | Improved keyboard focus for chat and menus. Chat history stays above the input box. The HUD settings page includes squad display, pings, chat timestamps and background opacity. |
+| Steam multiplayer | Added lobby search and friend filters. Improved refresh and reconnect behavior, adjusted compression for two-player AI snapshots and shared-base loadouts, and added F10 diagnostics for send queues and hit round trips. |
+| Shared storage and base | Filtered storage updates changed entries. Deposit All refreshes the backpack and sends overflow to the host's pickup locker. Client fixes cover shop restocking, quest selection, sleep time and travel vote cancellation. |
+| Other mods | Compatibility changes address duplicate kill notices, missing map markers, duplicate player icons and host-side upgrade timers. Loot pings can use the item level mod's rules when installed. Optional mods are distributed separately. |
 
-Co-op logs are stored in `CoopLogs` under the game's save directory (Windows default: `%USERPROFILE%\AppData\LocalLow\TeamSoda\Duckov\CoopLogs`). `latest.log` contains the current run and `previous.log` the preceding run. Logs rotate at game startup; only these two files are retained.
+## Installation
 
----
+1. Enable [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) and [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491) on every machine. Disable the original Workshop co-op mod if installed. Keep both dependencies enabled.
+2. Download `EscapeFromDuckovCoopMod-Unofficial-v1.0.0-Player.zip` from **Assets** on the [release page](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/tag/Unofficial-v1.0.0). This is the only ZIP players need.
+3. Close the game and back up your saves and configuration. Right-click the game in Steam, select **Manage → Browse local files**, and open `Duckov_Data\Mods`. Create the `Mods` folder if needed.
+4. Move the old co-op mod outside `Mods`. Extract the entire `联机Mod1` folder from the player ZIP into `Mods`. Check for `Duckov_Data\Mods\联机Mod1\info.ini`. You can copy your old `Config` folder back when upgrading.
+5. Enable one copy of the co-op mod and look for **Unofficial-v1.0.0** in the top-right corner. Use the same player package on every machine. Shared mode checks enabled mods and DLLs, so matching `1.5.4-pre` labels alone are insufficient.
+6. For independent co-op, everyone should first load their own save with the tutorial completed and the bunker visited. Then host or join a room. Shared co-op is available from the main menu.
 
-## 📖 Introduction
+## Default ping controls
 
-**Escape From Duckov Coop Mod** is a multiplayer co-op mod developed for the game Escape From Duckov.
+| Input | Action |
+| --- | --- |
+| Middle-click / double middle-click | Mark a target or location / signal danger |
+| Tap / hold middle mouse over a teammate's ping | Acknowledge / decline |
+| Z | Acknowledge the latest visible teammate ping |
+| Del | Remove your latest visible ping |
 
-This mod enables stable LAN and online co-op gameplay in a game originally designed for single-player, featuring:
+Each player can customize the ping and reply keys, sounds and duration in the HUD section of the co-op settings.
 
-- 🎮 Multiplayer synchronization
-- 🤖 AI behavior synchronization
-- 📦 Loot sharing
-- 👻 Death spectator mode
-- ⚔️ Complete combat synchronization
-- 🌐 LAN/Online multiplayer support
+## Building and troubleshooting
 
----
+Install the game and a .NET SDK with .NET Standard 2.1 support. From the repository root, run these PowerShell commands with your game directory.
 
-## 🎯 How to Use
+```powershell
+$env:DUCKOV_GAME_DIRECTORY = 'C:\Steam\steamapps\common\Escape from Duckov'
+dotnet build EscapeFromDuckovCoopMod.sln -c Release "-p:DUCKOV_MODS_DIRECTORY=$PWD\build\Mods"
+```
 
-### For Players
+The project references assemblies in `Duckov_Data\Managed` and `Shared`. The command copies the mod DLLs, translations and rescue sounds to `build\Mods\联机Mod1`. To assemble a player package, add `packaging/info.ini` and both license files to that folder, then copy `EscapeFromDuckovCoopMod/Assets/*.png` to its `Assets` subfolder.
 
-Install the complete GitHub package linked above.
+When reporting an issue, include the game and fork versions, host or client role, and steps to reproduce it. Find the current and previous sessions in `latest.log` and `previous.log` under `%USERPROFILE%\AppData\LocalLow\TeamSoda\Duckov\CoopLogs`.
 
-Alternatively, subscribe on Steam Workshop and check that all players have the same installed version:
+## Credits and license
 
-👉 **[Steam Workshop Page](https://steamcommunity.com/sharedfiles/filedetails/?id=3591341282)**
+Thanks to the original team, **Neko17** for core development, **Prototype-alpha** for features and optimization, and everyone who tested co-op. The project uses [Harmony](https://github.com/pardeike/Harmony) and [LiteNetLib](https://github.com/RevenantX/LiteNetLib).
 
-After subscribing, launch the game and enable the mod to start playing cooperatively.
-
-**Independent Co-op:** both host and clients must first load their current personal save, with the tutorial completed and the bunker reached, before hosting or joining. Connecting from the main menu is unavailable in this mode. Shared Co-op retains its main-menu entry.
-
-### For Developers
-
-If you want to build from source or contribute to development, please refer to the [Build Guide](#-build-guide).
-
----
-
-## 🛠️ Build Guide
-
-### Prerequisites
-
-- Visual Studio 2019 or later
-- .NET Framework 4.8
-- Escape From Duckov game installed
-
-### Step 1: Configure Environment Variables
-
-Before building for the first time, you need to set up the game path environment variable.
-
-#### Method 1: Use Automatic Configuration Script (Recommended)
-
-1. Locate the `SetEnvVars_Permanent.bat` file in the project root directory
-2. Double-click to run the script
-3. Enter your game folder path when prompted
-
-   **Example path**:
-   ```
-   C:\Steam\steamapps\common\Escape from Duckov
-   ```
-
-4. The script will automatically set the `DUCKOV_GAME_DIRECTORY` environment variable
-5. **Important**: Close Visual Studio completely and reopen it to load the new environment variable
-
-#### Method 2: Manual Configuration
-
-1. Right-click "This PC" → "Properties" → "Advanced system settings" → "Environment Variables"
-2. Under "User variables", click "New"
-3. Variable name: `DUCKOV_GAME_DIRECTORY`
-4. Variable value: Full path to your game's Managed folder
-5. Click "OK" to save
-
-### Step 2: Prepare Dependencies
-
-Ensure the following DLL files are in the `Shared` folder:
-- `0Harmony.dll`
-- `LiteNetLib.dll`
-
-### Step 3: Build the Project
-
-1. Open `EscapeFromDuckovCoopMod.sln` solution
-2. Select `Release` configuration
-3. Right-click the solution → "Build Solution"
-
-After successful compilation, output files will be in the `EscapeFromDuckovCoopMod/bin/Release/` directory.
-
-### Troubleshooting
-
-**Q: Build fails with missing DLL references?**
-
-A: Make sure you have correctly set the `DUCKOV_GAME_DIRECTORY` environment variable and restarted Visual Studio.
-
-**Q: Environment variable not working after setting?**
-
-A: 
-1. Verify the variable is set by running `echo %DUCKOV_GAME_DIRECTORY%` in command prompt
-2. Ensure Visual Studio is completely closed (including background processes) before reopening
-
-**Q: What if my path contains spaces or special characters?**
-
-A: The script supports paths with spaces and parentheses, such as `Program Files (x86)`. Simply enter the complete path as-is.
-
----
-
-## 🎯 Features
-
-### Core Features
-- ✅ Player position, actions, and equipment synchronization
-- ✅ AI enemy state synchronization
-- ✅ Loot box synchronization
-- ✅ Door and destructible object synchronization
-- ✅ Throwable items (grenades, etc.) synchronization
-- ✅ Damage calculation and synchronization
-- ✅ Death spectator mode
-
-### Network Features
-- 🌐 LAN multiplayer support
-- 🌐 Internet multiplayer support
-- ⚡ Optimized network performance
-- 🔄 Automatic reconnection
-
----
-
-## 💡 Credits
-
-Special thanks to the following contributors:
-
-- **Neko17** - Core development
-- **Prototype-alpha** - Feature development and optimization
-- **All debug and testing participants**
-
-Thanks to the following open source projects:
-
-- [HarmonyLib](https://github.com/pardeike/Harmony) - Runtime code patching framework
-- [LiteNetLib](https://github.com/RevenantX/LiteNetLib) - UDP networking library
-
----
-
-## 📄 License
-
-This project is released under a **modified AGPL-3.0 License**.
-
-All derived works must comply with the following terms:
-
-- ❌ **No commercial use allowed**
-- ❌ **No closed-source server deployment**
-- ✅ **Attribution required**
-
-For details, see:
-- [LICENSE.txt](LICENSE.txt) - Full license text
-- [LICENSE_RESTRICTIONS.txt](LICENSE_RESTRICTIONS.txt) - Additional restrictions
-
----
-
-## 📞 Contact & Feedback
-
-Feel free to report bugs or share suggestions through [Issues](../../issues) or [Discussions](../../discussions).
-
-The mod is now available as a stable release, and community contributions are always appreciated!
-
----
-
-## 🗺️ Roadmap
-
-- [ ] More game mechanics synchronization
-- [ ] Performance optimization
-- [ ] Better error handling
-- [ ] Comprehensive documentation
-
----
-
-**⭐ If this project helps you, please give us a Star!**
-
+This fork retains [LICENSE.txt](LICENSE.txt) and [LICENSE_RESTRICTIONS.txt](LICENSE_RESTRICTIONS.txt) from the original project. Please read both before using or distributing the software.
