@@ -50,19 +50,21 @@ function syncReadme() {
   console.log('README commit:', docs);
 }
 
-// Opt in per release with a "Gitee-Master-From: <full SHA>" commit trailer.
-// Ordinary releases and backfills leave the branch alone. Never force-push.
+// Opt in at the tip with a "Gitee-Master-From: <full SHA>" commit trailer.
+// A mirror-only fix may follow the release, but never include unreleased mod changes.
 function syncReleaseBranch(sha) {
-  const from = git('show', '-s', '--format=%(trailers:key=Gitee-Master-From,valueonly)', sha);
-  if (!from || sha !== git('rev-parse', 'HEAD')) return;
+  const head = git('rev-parse', 'HEAD');
+  const from = git('show', '-s', '--format=%(trailers:key=Gitee-Master-From,valueonly)', head);
+  if (!from) return;
+  if (sha !== head && git('diff', '--name-only', sha, head) !== '.github/scripts/sync-gitee.mjs') return;
   const branch = 'refs/heads/master';
   const current = remoteRef(branch);
-  if (current === sha) return;
+  if (current === head) return;
   check(/^[0-9a-f]{40}$/.test(from) && current === from, 'Unexpected Gitee master. Nothing overwritten.');
-  git('merge-base', '--is-ancestor', from, sha);
-  push(sha + ':' + branch);
-  if (!dryRun) check(remoteRef(branch) === sha, 'Gitee master did not advance');
-  console.log('Gitee master:', sha);
+  git('merge-base', '--is-ancestor', from, head);
+  push(head + ':' + branch);
+  if (!dryRun) check(remoteRef(branch) === head, 'Gitee master did not advance');
+  console.log('Gitee master:', head);
 }
 
 // Public reads need no Gitee credential. Never follow a redirect with a secret in the body.
@@ -73,7 +75,9 @@ async function gitee(path, method = 'GET', fields) {
     form.set('access_token', token);
     body = form;
   }
-  const res = await fetch(api + path, { method, body, redirect: 'error', signal: AbortSignal.timeout(120000) });
+  // A cross-region attachment upload can take much longer than the API calls.
+  const timeout = fields instanceof FormData ? 480000 : 120000;
+  const res = await fetch(api + path, { method, body, redirect: 'error', signal: AbortSignal.timeout(timeout) });
   if (res.status === 404 && method === 'GET' && path.startsWith('/tags/')) return null;
   check(res.ok, 'Gitee ' + method + ' ' + path + ' returned HTTP ' + res.status);
   return res.json(); // A missing release can also be HTTP 200 with JSON null.
@@ -129,6 +133,7 @@ async function main() {
     check(mirror?.id && mirror.tag_name === tag, 'Gitee did not create the release');
   }
 
+  if (!release.prerelease && process.env.SYNC_README !== 'true') syncReleaseBranch(sha);
   const filesPath = '/' + mirror?.id + '/attach_files';
   const findFile = async () => {
     const files = await gitee(filesPath + '?per_page=100');
@@ -139,7 +144,14 @@ async function main() {
   if (!file && !dryRun) {
     const upload = new FormData();
     upload.set('file', new Blob([zip], { type: 'application/zip' }), asset.name);
-    await gitee(filesPath, 'POST', upload);
+    console.log('Uploading to Gitee:', asset.name, asset.size, 'bytes');
+    try {
+      await gitee(filesPath, 'POST', upload);
+    } catch (error) {
+      // The server can finish an upload even when its response times out.
+      // Recheck by name before considering a retry. Never replace another ZIP.
+      if (!(await findFile())) throw error;
+    }
     file = await findFile();
     check(file, 'Uploaded attachment not listed by Gitee');
   }
@@ -164,7 +176,6 @@ async function main() {
     }
   }
   if (process.env.SYNC_README === 'true') syncReadme();
-  else if (!release.prerelease) syncReleaseBranch(sha);
   console.log(dryRun ? 'Dry run complete. No changes made.' : 'Published: https://gitee.com/' + target + '/releases');
 }
 
