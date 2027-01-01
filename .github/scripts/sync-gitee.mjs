@@ -1,6 +1,9 @@
 // Run from master, including when backfilling a release that predates this workflow.
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
 const repo = 'Escape-From-Duckov-Coop-Mod-Preview-Fork';
@@ -71,16 +74,36 @@ function syncReleaseBranch(sha) {
 async function gitee(path, method = 'GET', fields) {
   let body;
   if (fields) {
-    const form = fields instanceof FormData ? fields : new URLSearchParams(fields);
+    const form = new URLSearchParams(fields);
     form.set('access_token', token);
     body = form;
   }
-  // A cross-region attachment upload can take much longer than the API calls.
-  const timeout = fields instanceof FormData ? 480000 : 120000;
-  const res = await fetch(api + path, { method, body, redirect: 'error', signal: AbortSignal.timeout(timeout) });
+  const res = await fetch(api + path, { method, body, redirect: 'error', signal: AbortSignal.timeout(120000) });
   if (res.status === 404 && method === 'GET' && path.startsWith('/tags/')) return null;
   check(res.ok, 'Gitee ' + method + ' ' + path + ' returned HTTP ' + res.status);
   return res.json(); // A missing release can also be HTTP 200 with JSON null.
+}
+
+// Use a streaming multipart upload with a separate timeout for the ZIP.
+// Read the token on stdin, keep it out of arguments and do not follow redirects.
+function uploadZip(path, name, zip) {
+  const temp = join(tmpdir(), randomUUID() + '.zip');
+  writeFileSync(temp, zip, { flag: 'wx', mode: 0o600 });
+  try {
+    const upload = spawnSync('curl', [
+      '--disable', '--silent', '--show-error', '--http1.1', '--proto', '=https',
+      '--connect-timeout', '20', '--max-time', '480', '--speed-limit', '1024', '--speed-time', '90',
+      '--header', 'Expect:', '--form', 'access_token=<-',
+      '--form', 'file=@' + temp + ';filename=' + name + ';type=application/zip',
+      '--output', '/dev/null', '--write-out', '%{http_code} %{size_upload} %{time_total}',
+      api + path
+    ], { input: token, encoding: 'utf8', timeout: 490000 });
+    const [code, bytes, seconds] = (upload.stdout || '').trim().split(' ');
+    console.log('Gitee upload: HTTP', code, 'bytes', bytes, 'seconds', seconds);
+    check(upload.status === 0 && /^2[0-9]{2}$/.test(code), 'Gitee upload failed, curl exit ' + upload.status);
+  } finally {
+    rmSync(temp, { force: true });
+  }
 }
 
 async function verifiedZip(url, asset) {
@@ -142,11 +165,9 @@ async function main() {
   };
   let file = mirror && await findFile();
   if (!file && !dryRun) {
-    const upload = new FormData();
-    upload.set('file', new Blob([zip], { type: 'application/zip' }), asset.name);
     console.log('Uploading to Gitee:', asset.name, asset.size, 'bytes');
     try {
-      await gitee(filesPath, 'POST', upload);
+      uploadZip(filesPath, asset.name, zip);
     } catch (error) {
       // The server can finish an upload even when its response times out.
       // Recheck by name before considering a retry. Never replace another ZIP.
