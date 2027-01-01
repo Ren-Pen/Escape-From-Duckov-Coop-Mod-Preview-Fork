@@ -22,10 +22,14 @@ Each person can adjust the squad list, chat timestamps, ping sounds and key bind
 
 1. Subscribe to [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) and [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491) on Steam and enable both. If you have the original co-op mod, disable it and keep the two dependencies enabled.
 2. On [GitHub](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) or [Gitee](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases), download the ZIP whose name starts with `EscapeFromDuckovCoopMod-`. Close the game, right-click it in your Steam library and choose **Manage → Browse local files**.
-3. Extract the entire `联机Mod1` folder into `Duckov_Data\Mods`. Create `Mods` if needed. You should now have `Duckov_Data\Mods\联机Mod1\info.ini`.
+3. If you have an older copy, follow the upgrade instructions below first. Extract the entire `DuckovCoopUnofficial` folder into `Duckov_Data\Mods`. Create `Mods` if needed. You should now have `Duckov_Data\Mods\DuckovCoopUnofficial\info.ini`.
 4. Enable the mod and compare the co-op mod version in the top-right corner with your teammates. **Everyone needs the same build.** Shared mode also checks the mods and DLLs each person has enabled.
 
-If you're upgrading, back up your saves and move the old `联机Mod1` folder outside `Mods` first. You can copy your old `Config` folder back after installing.
+Local Windows installations check for updates at the main menu. When a new version is available, press `=` and select **Download update**. Once the download finishes, disconnect and select **Install and restart** at the main menu. Your `Config` folder stays in place.
+
+Under **Co-op settings → Updates**, you can toggle automatic checks and downloads separately and switch from Gitee to GitHub. **Automatic downloads are off by default.**
+
+**Upgrading manually from an older version?** Back up your saves, close the game and move the old `联机Mod1` folder outside `Mods`. After installing, copy the old `Config` folder into `DuckovCoopUnofficial`. Keep only one copy of the co-op mod in `Mods`.
 
 For independent co-op, finish the tutorial and enter the bunker on your own save before hosting or joining a room. For shared co-op, start from the main menu.
 
@@ -54,7 +58,7 @@ $env:DUCKOV_GAME_DIRECTORY = 'C:\Steam\steamapps\common\Escape from Duckov'
 dotnet build EscapeFromDuckovCoopMod.sln -c Release -m:1 "-p:DUCKOV_MODS_DIRECTORY=$PWD\build\Mods"
 ```
 
-Copy `packaging/info.ini` and both license files into `build\Mods\联机Mod1`. Add the PNG files from `EscapeFromDuckovCoopMod/Assets` to the `Assets` folder there.
+Copy `packaging/info.ini` and both license files into `build\Mods\DuckovCoopUnofficial`. Add the PNG files from `EscapeFromDuckovCoopMod/Assets` to the `Assets` folder there.
 
 </details>
 

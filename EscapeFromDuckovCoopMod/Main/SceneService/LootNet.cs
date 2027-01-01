@@ -873,6 +873,8 @@ namespace EscapeFromDuckovCoopMod;
             _cliPutReceipts.Apply(inv, rpc.IsSnapshot ? null : rpc.Slot);
             if (rpc.IsSnapshot) _cliInitializedLoot.Add(inv);
             _applyingLootState = false;
+            if (rpc.Id.LootUid == SharedHomeStorage.LootUid && SharedHomeStorage.IsShared(inv))
+                SharedHomeViews.Invalidate();
         }
     }
 

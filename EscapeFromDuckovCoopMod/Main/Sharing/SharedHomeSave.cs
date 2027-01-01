@@ -33,7 +33,39 @@ internal static class SharedHomeSave
         key.StartsWith("PlayerStorage") || key.StartsWith("Inventory/PlayerStorage") || key.StartsWith("Item/Showcase_") || key.StartsWith("StockShop_") ||
         key.StartsWith("ConstructionSite_") || key.StartsWith("NoteIndex") || SharedHomeWorld.ValueKey(key);
 
-    internal static void ResetPublished() => PublishedValues.Clear();
+    private static readonly Dictionary<string, (int count, long bytes, int peak)> DeltaSizes = new();
+    private static float _nextDeltaLog;
+    internal static void ResetPublished()
+    {
+        PublishedValues.Clear();
+        DeltaSizes.Clear();
+        _nextDeltaLog = 0;
+    }
+
+    // Reuse the exact comparison bytes. Do not serialize the save again or
+    // log dynamic keys, identities, quest values, inventories or item data.
+    private static void MeasureDelta(string key, int bytes)
+    {
+        var field = Keys.Contains(key) ? key :
+            key.StartsWith("StockShop_") ? "Shops" :
+            key.StartsWith("PerkTree_") ? "Perks" :
+            key.StartsWith("PlayerStorage") || key.StartsWith("Inventory/PlayerStorage") ? "Storage" :
+            key.StartsWith("Item/Showcase_") ? "Displays" :
+            key.StartsWith("NoteIndex") ? "Notes" :
+            key.StartsWith("ConstructionSite_") ? "Construction" : "FlagsAndUnlocks";
+        DeltaSizes.TryGetValue(field, out var previous);
+        DeltaSizes[field] = (previous.count + 1, previous.bytes + bytes, Math.Max(previous.peak, bytes));
+    }
+
+    internal static void LogDeltaSizes()
+    {
+        if (DeltaSizes.Count == 0 || Time.unscaledTime < _nextDeltaLog) return;
+        _nextDeltaLog = Time.unscaledTime + 30f;
+        var top = DeltaSizes.OrderByDescending(p => p.Value.bytes).Take(5).Select(p =>
+            $"{p.Key}[n={p.Value.count} bytes={p.Value.bytes} max={p.Value.peak}]");
+        CoopSessionLog.Write("SharedSave", $"delta={(SharedHome.Guest ? "applied" : "published")} {string.Join(" ", top)}");
+        DeltaSizes.Clear();
+    }
     // An expired guest view may have missed a previous shop update. Include
     // this shop and a fresh host timestamp in the next ordinary delta.
     internal static void RepublishShop(string merchant) => PublishedValues.Remove("StockShop_" + merchant);
@@ -58,6 +90,7 @@ internal static class SharedHomeSave
                 var bytes = single.LoadRawBytes();
                 if (PublishedValues.TryGetValue(key, out var previous) && previous.SequenceEqual(bytes)) return;
                 selected.Save(key, value);
+                MeasureDelta(key, bytes.Length);
                 PublishedValues[key] = bytes;
             }
             foreach (var key in source.GetKeys().Where(SharedKey))
@@ -155,6 +188,7 @@ internal static class SharedHomeSave
             var single = new ES3File(false);
             single.Save(key, value);
             var serialized = single.LoadRawBytes();
+            if (!full) MeasureDelta(key, serialized.Length);
             if (!full && LastValues.TryGetValue(key, out var previous) && previous.SequenceEqual(serialized)) continue;
             // Native save types are retained by ES3, including private save-data classes.
             target.Save(key, value);
@@ -250,7 +284,7 @@ internal static class SharedHomeSave
         if (Has("CommonVariablesData"))
             Load(AccessTools.Field(typeof(CommonVariables), "instance").GetValue(null));
         if (Has("Endowment_SelectedIndex")) Load(EndowmentManager.Instance, "ApplyCurrentEndowment");
-        if (Has("BlackMarket_Data")) Load(BlackMarket.Instance);
+        if (Has("BlackMarket_Data")) SharedHomeBlackMarket.Reload(BlackMarket.Instance);
         if (Has("BuildingData"))
             SharedHomeBuildings.ApplyLayout();
         if (Visiting && changed.Any(key => key.StartsWith("ConstructionSite_")))

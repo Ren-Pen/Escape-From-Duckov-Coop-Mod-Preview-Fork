@@ -4,7 +4,7 @@ using Steamworks;
 
 namespace EscapeFromDuckovCoopMod;
 
-internal sealed class NativeSteamSocketsApi : ISteamSocketsApi
+internal sealed partial class NativeSteamSocketsApi : ISteamSocketsApi, ISteamLaneApi
 {
     private const int VirtualPort = 9050;
     private HSteamNetPollGroup _group;
@@ -40,7 +40,13 @@ internal sealed class NativeSteamSocketsApi : ISteamSocketsApi
         SteamNetworkingSockets.GetConnectionInfo(new HSteamNetConnection(connection), out var info) &&
         info.m_eState == ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_ClosedByPeer &&
         info.m_szEndDebug == CoopNetworkManager.RoomClosedReason;
-    public void Close(uint connection, string reason) => SteamNetworkingSockets.CloseConnection(new HSteamNetConnection(connection), 1000, reason, false);
+    public void Close(uint connection, string reason, bool linger = false)
+    {
+        var handle = new HSteamNetConnection(connection);
+        // Submit any coalesced reliable bytes before the game's Steam teardown.
+        if (linger) SteamNetworkingSockets.FlushMessagesOnConnection(handle);
+        SteamNetworkingSockets.CloseConnection(handle, 1000, reason, linger);
+    }
 
     public EResult Send(uint connection, byte[] data, int length, int flags)
     {

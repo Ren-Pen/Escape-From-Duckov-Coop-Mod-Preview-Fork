@@ -6,9 +6,7 @@ namespace EscapeFromDuckovCoopMod;
 
 internal sealed class SaveBackupRestore
 {
-    internal static bool Available => SharedHomeEntry.MainMenuSceneActive && CoopSessionSave.OwnsSave &&
-        !ConnectionRecovery.Pending && NetService.Instance?.networkStarted != true && NetService.Instance?.isConnecting != true &&
-        SteamLobbyManager.Instance?.IsInLobby != true && SteamLobbyManager.Instance?.IsLobbyRequestPending != true;
+    internal static bool Available => CoopSessionSave.OfflineAtMenu;
 
     private readonly SaveBackupPreview _preview;
     private readonly string _path;

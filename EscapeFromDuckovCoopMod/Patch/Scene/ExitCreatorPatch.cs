@@ -53,6 +53,7 @@ internal static class Patch_ExitCreator_CreateExit_ServerCapture
         var mod = ModBehaviourF.Instance;
         if (mod == null || !mod.networkStarted || !mod.IsServer) return;
 
-        COOPManager.ExitSync?.Server_RecordExit(__instance, position, sceneBuildIndex);
+        if (!CustomMapCompatibility.IsPortalExit(position, debugIndex))
+            COOPManager.ExitSync?.Server_RecordExit(__instance, position, sceneBuildIndex);
     }
 }

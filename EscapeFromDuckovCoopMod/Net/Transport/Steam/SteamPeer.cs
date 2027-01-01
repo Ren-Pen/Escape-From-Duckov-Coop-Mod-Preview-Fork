@@ -2,6 +2,14 @@ using System.Net;
 
 namespace EscapeFromDuckovCoopMod;
 
+// Single-slot queue in the client -> host ordered stream. Only the game
+// thread installs/completes a job. No later state RPC can bypass its head.
+internal interface ISteamOrderedWork
+{
+    bool Ready { get; }
+    void Complete(SteamPeer peer);
+}
+
 internal sealed class SteamPeer : CoopPeer
 {
     private readonly SteamSocketsTransport _transport;
@@ -12,6 +20,35 @@ internal sealed class SteamPeer : CoopPeer
     public uint Handle { get; }
     public double CreatedAt { get; }
     public bool NativeConnected;
+    internal bool AwaitingLaneAck;
+    internal bool PackingOffered, PackingEnabled;
+    // Only negotiated host -> client ReliableOrdered frames use this field.
+    // The native sender already orders each lane. The epoch also orders AI
+    // against the load/release boundary on the other lane.
+    internal const uint FirstEpoch = 0xAC000001;
+    internal uint AiEpoch;
+    internal bool AwaitingAiGate;
+    internal int EarlyAiBytes;
+    internal readonly Queue<(uint Epoch, byte[] Frame, SteamArrival Arrival)> EarlyAi = new();
+    internal Steamworks.SteamNetConnectionRealTimeLaneStatus_t[] LaneStatus;
+    internal bool LanesActive => LaneStatus != null;
+    internal ISteamOrderedWork PendingState { get; private set; }
+
+    internal void QueueState(ISteamOrderedWork work)
+    {
+        if (PendingState != null) throw new InvalidOperationException("Pending ordered work");
+        PendingState = work;
+    }
+
+    internal void FlushState()
+    {
+        // Completing an encode sends the resulting frames through this peer.
+        // Remove the gate first to prevent recursive completion.
+        var work = PendingState;
+        PendingState = null;
+        work?.Complete(this);
+    }
+
     public bool Ready;
     public bool Closed;
     public int Latency;

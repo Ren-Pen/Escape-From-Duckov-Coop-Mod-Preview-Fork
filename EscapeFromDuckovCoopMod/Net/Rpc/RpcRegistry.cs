@@ -41,6 +41,7 @@ public static class RpcRegistry
         Register<ChatSendRequestRpc>(RPCChat.HandleChatSend);
         Register<ChatMessageRpc>(RPCChat.HandleChatMessage);
         Register<SquadPingRpc>(SquadPings.Handle);
+        Register<CustomMapEventRpc>(CustomMapCompatibility.Handle);
         Register<AudioEventRpc>(RPCAudio.HandleAudioEvent);
         Register<FootstepRpc>(FootstepSync.Handle);
         Register<KazooStateRpc>(KazooSync.Handle);
@@ -155,9 +156,9 @@ public static class RpcRegistry
         if (context.IsServer && op != Op.SHARED_HOME && !SharedHomeCompatibility.Allows(context.Sender)) return true;
         // Optional map and ping packets must not interrupt the receive loop, including
         // on direct connections where there is no Steam packet exception guard.
-        if (op is Op.AI_MAP_PAGE or Op.AI_MAP_REQUEST or Op.SQUAD_PING)
+        if (op is Op.AI_MAP_PAGE or Op.AI_MAP_REQUEST or Op.SQUAD_PING or Op.CUSTOM_MAP_EVENT)
         {
-            if (op != Op.SQUAD_PING && context.IsServer != (op == Op.AI_MAP_REQUEST)) return true;
+            if ((op is Op.AI_MAP_PAGE or Op.AI_MAP_REQUEST) && context.IsServer != (op == Op.AI_MAP_REQUEST)) return true;
             try { descriptor.Invoker(context, reader); }
             catch (Exception ex) when (ex is System.IO.InvalidDataException or ArgumentException or IndexOutOfRangeException)
             {

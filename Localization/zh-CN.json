@@ -1181,6 +1181,98 @@
       "value": "界面主题不会影响聊天颜色。可选择右上角版本号后显示的网络数据。"
     },
     {
+      "key": "ui.settings.nav.updates",
+      "value": "更新"
+    },
+    {
+      "key": "ui.settings.updates.title",
+      "value": "联机 Mod 更新"
+    },
+    {
+      "key": "ui.settings.updates.hint",
+      "value": "默认只检查版本。下载后，断开联机并返回主菜单，点击「安装并重启」。这些设置仅对本机生效。"
+    },
+    {
+      "key": "ui.settings.updates.version",
+      "value": "当前版本"
+    },
+    {
+      "key": "ui.settings.updates.check",
+      "value": "立即检查"
+    },
+    {
+      "key": "ui.settings.updates.status",
+      "value": "更新状态"
+    },
+    {
+      "key": "ui.settings.updates.auto",
+      "value": "启动时自动检查更新"
+    },
+    {
+      "key": "ui.settings.updates.autoDownload",
+      "value": "发现新版本时自动下载"
+    },
+    {
+      "key": "ui.settings.updates.source",
+      "value": "下载源"
+    },
+    {
+      "key": "update.idle",
+      "value": "等待检查更新"
+    },
+    {
+      "key": "update.checking",
+      "value": "正在检查更新…"
+    },
+    {
+      "key": "update.current",
+      "value": "当前已是最新版"
+    },
+    {
+      "key": "update.available",
+      "value": "发现新版本 {0}"
+    },
+    {
+      "key": "update.download",
+      "value": "下载更新"
+    },
+    {
+      "key": "update.downloading",
+      "value": "正在下载 {0} · {1}%"
+    },
+    {
+      "key": "update.verifying",
+      "value": "正在校验 {0}…"
+    },
+    {
+      "key": "update.ready",
+      "value": "{0} 已就绪"
+    },
+    {
+      "key": "update.away",
+      "value": "{0} 已就绪，请断开联机并返回主菜单安装"
+    },
+    {
+      "key": "update.restarting",
+      "value": "正在准备重启…"
+    },
+    {
+      "key": "update.failed",
+      "value": "更新失败，请重试或切换下载源"
+    },
+    {
+      "key": "update.invalid",
+      "value": "更新包校验失败，已保留当前版本"
+    },
+    {
+      "key": "update.unsupported",
+      "value": "仅支持在 Windows 上更新本地安装的 Mod"
+    },
+    {
+      "key": "update.restart",
+      "value": "安装并重启"
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "网络"
     },

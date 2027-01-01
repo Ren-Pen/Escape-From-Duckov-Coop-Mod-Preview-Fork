@@ -17,6 +17,10 @@ internal static class SharedHomeActions
         {
             case "atm":
             case "craft":
+            case "decompose":
+            case "minerInstall":
+            case "blackBuy":
+            case "blackSell":
             case "perkBegin":
             case "shopBuyPersonal":
             case "costTaker":
@@ -98,15 +102,10 @@ internal static class SharedHomeActions
             case "returnBuilding":
                 ReturnBuilding((int)args["guid"], (string)args["area"]).Forget();
                 break;
-            case "blackRefresh": BlackMarket.Instance?.PayAndRegenerate(); break;
-            case "blackBuy":
-            case "blackSell":
+            case "blackRefresh":
                 var market = BlackMarket.Instance;
-                if (!market) break;
-                var entries = action == "blackBuy" ? market.Supplies : market.Demands;
-                var index = (int)args["index"];
-                if (index >= 0 && index < entries.Count && entries[index].ItemID == (int)args["type"] && entries[index].TotalPrice == (int)args["price"])
-                    Trade(market, entries[index], action == "blackBuy").Forget();
+                if (market && market.RefreshChance > 0 && market.RefreshChance == (int?)args["chance"])
+                    market.PayAndRegenerate();
                 break;
         }
     }
@@ -116,11 +115,6 @@ internal static class SharedHomeActions
     {
         if (!BuildingManager.Instance || !BuildingManager.Instance.Areas.Any(a => a.AreaID == area && a.Buildings.Any(b => b.GUID == guid))) return;
         await (UniTask<bool>)AccessTools.Method(typeof(BuildingManager), "ReturnBuilding").Invoke(null, new object[] { guid, area });
-        SharedHome.MarkDirty();
-    }
-    private static async UniTaskVoid Trade(BlackMarket market, BlackMarket.DemandSupplyEntry entry, bool buy)
-    {
-        if (buy) await market.Buy(entry); else await market.Sell(entry);
         SharedHome.MarkDirty();
     }
 }

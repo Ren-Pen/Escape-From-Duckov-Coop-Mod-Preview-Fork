@@ -73,7 +73,7 @@ public class MModUILayoutBuilder
     private void BuildTitleBar(Transform parent)
     {
         var titleBar = _ui.CreateTitleBar(parent);
-        _ui.CreateText("Title", titleBar.transform, CoopLocalization.Get("ui.window.title"), 24, MModUI.ModernColors.TextPrimary, TextAlignmentOptions.Left, FontStyles.Bold);
+        _ui.CreateMainHeading(titleBar.transform);
 
         BuildTransportModeSelector(titleBar.transform);
 

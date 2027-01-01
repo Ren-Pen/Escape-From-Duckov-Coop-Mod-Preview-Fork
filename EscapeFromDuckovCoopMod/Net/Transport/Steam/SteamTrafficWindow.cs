@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace EscapeFromDuckovCoopMod;
 
@@ -18,17 +19,50 @@ internal sealed class SteamTrafficWindow
         internal bool HasAge;
     }
 
-    private static readonly Op[] Watched =
+    // Count actual codec calls, including attempts that fall back to raw bytes.
+    private struct CodecTiming
     {
-        Op.AI_HEALTH_REPORT, Op.AI_HEALTH_BROADCAST, Op.PLAYER_DAMAGE_FORWARD,
-        Op.LOOT_STATE, Op.SHARED_HOME, Op.AI_SNAPSHOT_CHUNK
-    };
+        internal int Count;
+        private long _totalTicks, _maxTicks;
+
+        internal void Record(long ticks)
+        {
+            Count++;
+            _totalTicks += ticks;
+            _maxTicks = Math.Max(_maxTicks, ticks);
+        }
+
+        internal void AppendTo(StringBuilder log, string name)
+        {
+            if (Count == 0) return;
+            var msPerTick = 1000d / Stopwatch.Frequency;
+            log.Append($" {name}Count={Count} {name}AvgMs={Ms(_totalTicks * msPerTick / Count)} {name}MaxMs={Ms(_maxTicks * msPerTick)}");
+        }
+    }
 
     private readonly Counters[] _ops = new Counters[byte.MaxValue + 1];
+    private int _packedTx, _packedRx;
+    private long _rawTx, _wireTx, _rawRx, _wireRx;
+
+    internal void Encoded(int raw, int wire)
+    {
+        _packedTx++;
+        _rawTx += raw;
+        _wireTx += wire;
+    }
+
+    internal void Decoded(int raw, int wire)
+    {
+        _packedRx++;
+        _rawRx += raw;
+        _wireRx += wire;
+    }
     private double _lastPoll = -1, _maxPollGapMs;
     private int _polls, _limitedPolls;
     private int _loadouts, _packedLoadouts, _snapshots, _packedSnapshots;
     private long _loadoutRaw, _loadoutWire, _snapshotRaw, _snapshotWire;
+    private CodecTiming _loadoutPack, _loadoutUnpack, _loadoutJob;
+    private int _loadoutUnpackRejected, _loadoutForced;
 
     // Payload sizes before Steam framing. Keep the full SHARED_HOME opcode
     // counter separate because it includes transactions, handshakes and saves.
@@ -39,6 +73,15 @@ internal sealed class SteamTrafficWindow
         _loadoutRaw += rawBytes;
         _loadoutWire += wireBytes;
     }
+
+    internal void LoadoutPack(long ticks) => _loadoutPack.Record(ticks);
+    internal void LoadoutUnpack(long ticks) => _loadoutUnpack.Record(ticks);
+    internal void LoadoutJob(long ticks, bool forced)
+    {
+        _loadoutJob.Record(ticks);
+        if (forced) _loadoutForced++;
+    }
+    internal void RejectedLoadout() => _loadoutUnpackRejected++;
 
     internal void Snapshot(int rawBytes, int wireBytes)
     {
@@ -98,7 +141,7 @@ internal sealed class SteamTrafficWindow
         c.MaxAppWaitMs = Math.Max(c.MaxAppWaitMs, waitMs);
     }
 
-    internal string Summary()
+    internal string Summary(bool all = true)
     {
         long tx = 0, rx = 0, sent = 0, received = 0;
         int reliable = 0, maxTx = 0, maxRx = 0, oldest = -1, slowest = -1, longestWait = -1;
@@ -119,9 +162,17 @@ internal sealed class SteamTrafficWindow
 
         var log = new StringBuilder(512);
         log.Append($"txAttempt={tx}/{sent}B rx={rx}/{received}B");
+        log.Append($" packedTx={_packedTx}/{_rawTx}B/{_wireTx}B packedRx={_packedRx}/{_rawRx}B/{_wireRx}B");
         log.Append($" pollGapMaxMs={Ms(_maxPollGapMs)} groupLimitedPolls={_limitedPolls}/{_polls}");
         if (_loadouts > 0)
             log.Append($" loadoutsPacked={_packedLoadouts}/{_loadouts} loadoutRawB={_loadoutRaw} loadoutWireB={_loadoutWire}");
+        _loadoutPack.AppendTo(log, "loadoutPack");
+        _loadoutUnpack.AppendTo(log, "loadoutUnpack");
+        // Includes waiting for the next game tick, separately from CPU work.
+        _loadoutJob.AppendTo(log, "loadoutJob");
+        if (_loadoutJob.Count > 0) log.Append($" loadoutForced={_loadoutForced}");
+        if (_loadoutUnpack.Count > 0 || _loadoutUnpackRejected > 0)
+            log.Append($" loadoutUnpackRejected={_loadoutUnpackRejected}");
         if (_snapshots > 0)
             log.Append($" snapshotsPacked={_packedSnapshots}/{_snapshots} snapshotRawB={_snapshotRaw} snapshotWireB={_snapshotWire}");
         if (_ops[reliable].ReliableTxBytes > 0)
@@ -132,11 +183,17 @@ internal sealed class SteamTrafficWindow
         if (slowest >= 0) log.Append($" maxDispatchMs={(Op)slowest}:{Ms(_ops[slowest].MaxDispatchMs)}");
         if (longestWait >= 0) log.Append($" maxAppWaitMs={(Op)longestWait}:{Ms(_ops[longestWait].MaxAppWaitMs)}");
 
-        // Only print the fixed watch list, even if all possible opcodes were seen.
-        foreach (var op in Watched)
+        // Retain small combat samples. Include every high-volume opcode even
+        // when it consists of many small packets, and all active ops on F10.
+        for (var i = 0; i < _ops.Length; i++)
         {
-            ref var c = ref _ops[(byte)op];
+            var op = (Op)i;
+            ref var c = ref _ops[i];
             if (c.Tx == 0 && c.Rx == 0 && c.Retried == 0) continue;
+            if (!all && c.TxBytes + c.RxBytes < 16 * 1024 &&
+                op is not (Op.AI_HEALTH_REPORT or Op.AI_HEALTH_BROADCAST or Op.PLAYER_DAMAGE_FORWARD or
+                    Op.LOOT_STATE or Op.SHARED_HOME or Op.AI_SNAPSHOT_CHUNK or Op.AI_STATE_BATCH or
+                    Op.AI_STATE_UPDATE or Op.AI_MAP_PAGE)) continue;
             log.Append($" {op}[tx={c.Tx}/{c.TxBytes}B rx={c.Rx}/{c.RxBytes}B");
             if (c.PreSendSamples > 0 || c.AppBacklogged > 0)
                 log.Append($" preSendGe20={c.PreSendGe20}/{c.PreSendSamples} preSendMaxMs={(c.PreSendSamples > 0 ? Ms(c.MaxPreSendMs) : "NA")} appBacklogged={c.AppBacklogged}");
@@ -151,12 +208,16 @@ internal sealed class SteamTrafficWindow
 
     internal string SummaryAndReset()
     {
-        var summary = Summary();
+        var summary = Summary(all: false);
         Array.Clear(_ops, 0, _ops.Length);
         _maxPollGapMs = 0;
+        _packedTx = _packedRx = 0;
+        _rawTx = _wireTx = _rawRx = _wireRx = 0;
         _polls = _limitedPolls = 0;
         _loadouts = _packedLoadouts = _snapshots = _packedSnapshots = 0;
         _loadoutRaw = _loadoutWire = _snapshotRaw = _snapshotWire = 0;
+        _loadoutPack = _loadoutUnpack = _loadoutJob = default;
+        _loadoutUnpackRejected = _loadoutForced = 0;
         return summary;
     }
 

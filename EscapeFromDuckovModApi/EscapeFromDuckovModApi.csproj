@@ -282,7 +282,7 @@
 
     <Target Name="CopyToModsFolder" AfterTargets="Build">
         <PropertyGroup>
-            <_ModFolder>$(DUCKOV_MODS_DIRECTORY)\$(ProjectName)</_ModFolder>
+            <_ModFolder>$(DuckovCoopModFolder)</_ModFolder>
         </PropertyGroup>
 
         <!-- 复制DLL -->

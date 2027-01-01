@@ -117,11 +117,42 @@ public static class Patch_WaveCharacterSpawner_StartSpawn
 [HarmonyPatch(typeof(AICharacterController), nameof(AICharacterController.Init))]
 public static class Patch_AICharacterController_Init
 {
+    private static float _nextLocalEnemyLog;
+
     public static void Postfix(AICharacterController __instance)
     {
-        if (__instance == null) return;
-        if (!NetService.Instance.IsServer) { return; }
+        var svc = NetService.Instance;
+        if (!__instance || !svc) return;
+        if (!svc.IsServer)
+        {
+            if (svc.networkStarted && Time.unscaledTime >= _nextLocalEnemyLog && !AIScenePolicy.IsBase)
+                CheckLocalEnemy(__instance, svc).Forget();
+            return;
+        }
         DelayedRegister(__instance).Forget();
+    }
+
+    // Some custom spawners bypass StartSpawn. Let replica tags and teams settle
+    // before sampling an unexpected hostile. Never disable or destroy the actor.
+    private static async UniTaskVoid CheckLocalEnemy(AICharacterController ai, NetService svc)
+    {
+        await UniTask.Delay(1000, ignoreTimeScale: true);
+        if (!ai || !ai.isActiveAndEnabled || Time.unscaledTime < _nextLocalEnemyLog ||
+            !svc || svc != NetService.Instance || !svc.networkStarted || svc.IsServer || AIScenePolicy.IsBase)
+            return;
+
+        var actor = ai.CharacterMainControl;
+        if (!actor || !actor.isActiveAndEnabled || actor == CharacterMainControl.Main || actor.isVehicle ||
+            !actor.Health || actor.Health.IsDead || actor.Team is Teams.player or Teams.middle or Teams.all ||
+            !Team.IsEnemy(Teams.player, actor.Team) || PlayerPet.IsLocal(actor) ||
+            actor.TryGetComponent<RemoteAIReplicaTag>(out _) || actor.TryGetComponent<RemoteReplicaTag>(out _) ||
+            CoopSyncDatabase.AI.TryGet(ai, out _) || svc.TryGetPlayerId(actor, out _))
+            return;
+
+        _nextLocalEnemyLog = Time.unscaledTime + 5f;
+        var preset = actor.characterPreset;
+        CoopSessionLog.Write("AI", $"Untracked client enemy scene={actor.gameObject.scene.name} " +
+            $"preset={(preset ? preset.name : actor.name)} team={actor.Team} position={actor.transform.position}");
     }
 
     private static async UniTaskVoid DelayedRegister(AICharacterController ai)

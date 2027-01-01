@@ -1181,6 +1181,98 @@
       "value": "テーマを変えてもチャットの色は変わりません。右上のバージョン番号に続けて表示する通信情報を選べます。"
     },
     {
+      "key": "ui.settings.nav.updates",
+      "value": "更新"
+    },
+    {
+      "key": "ui.settings.updates.title",
+      "value": "協力 Mod の更新"
+    },
+    {
+      "key": "ui.settings.updates.hint",
+      "value": "初期設定では更新の確認のみ行います。ダウンロード後、通信を切断してメインメニューに戻り、「インストールして再起動」を選んでください。この設定はこの端末にのみ適用されます。"
+    },
+    {
+      "key": "ui.settings.updates.version",
+      "value": "現在のバージョン"
+    },
+    {
+      "key": "ui.settings.updates.check",
+      "value": "今すぐ確認"
+    },
+    {
+      "key": "ui.settings.updates.status",
+      "value": "更新状況"
+    },
+    {
+      "key": "ui.settings.updates.auto",
+      "value": "起動時に更新を自動で確認"
+    },
+    {
+      "key": "ui.settings.updates.autoDownload",
+      "value": "新しいバージョンがあれば自動でダウンロード"
+    },
+    {
+      "key": "ui.settings.updates.source",
+      "value": "ダウンロード元"
+    },
+    {
+      "key": "update.idle",
+      "value": "更新の確認待ち"
+    },
+    {
+      "key": "update.checking",
+      "value": "更新を確認中…"
+    },
+    {
+      "key": "update.current",
+      "value": "最新バージョンです"
+    },
+    {
+      "key": "update.available",
+      "value": "新しいバージョン {0} があります"
+    },
+    {
+      "key": "update.download",
+      "value": "更新をダウンロード"
+    },
+    {
+      "key": "update.downloading",
+      "value": "{0} をダウンロード中 · {1}%"
+    },
+    {
+      "key": "update.verifying",
+      "value": "{0} を検証中…"
+    },
+    {
+      "key": "update.ready",
+      "value": "{0} の準備ができました"
+    },
+    {
+      "key": "update.away",
+      "value": "{0} の準備完了。通信を切断してメインメニューからインストールしてください。"
+    },
+    {
+      "key": "update.restarting",
+      "value": "再起動の準備中…"
+    },
+    {
+      "key": "update.failed",
+      "value": "更新に失敗しました。再試行するか、ダウンロード元を変更してください。"
+    },
+    {
+      "key": "update.invalid",
+      "value": "検証に失敗したため、現在のバージョンを維持しました。"
+    },
+    {
+      "key": "update.unsupported",
+      "value": "Windows にローカルでインストールした Mod のみ更新できます。"
+    },
+    {
+      "key": "update.restart",
+      "value": "インストールして再起動"
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "ネットワーク"
     },

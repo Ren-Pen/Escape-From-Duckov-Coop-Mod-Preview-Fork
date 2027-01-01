@@ -20,5 +20,7 @@ public struct SharedHomeRpc : IRpcMessage
         Session = reader.GetString();
         Revision = reader.GetLong();
         Data = CorpsePayload.Read(reader);
+        if (reader.AvailableBytes != 0)
+            throw new System.IO.InvalidDataException("Unexpected trailing shared-home data");
     }
 }

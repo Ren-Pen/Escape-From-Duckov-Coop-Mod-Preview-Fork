@@ -118,9 +118,16 @@ internal static class SharedHomeLoadouts
             RestoreItem(incoming.Load<ItemTreeData>("character"), character.CharacterItem, _generation, false,
                 incoming.Load<bool>("createCharacter"), incoming).Forget();
         }
-        if (Time.unscaledTime >= _nextReport) Flush();
+        if (Time.unscaledTime >= _nextReport) FlushCore(periodic: true);
     }
     internal static void Flush()
+    {
+        // Explicit saves, withdrawals and shutdown must also drain an older
+        // periodic report when the new capture is skipped or byte-identical.
+        if (NetService.Instance?.connectedPeer is SteamPeer peer) peer.FlushState();
+        FlushCore(periodic: false);
+    }
+    private static void FlushCore(bool periodic)
     {
         if (!SharedHome.Guest || !_ready || Restoring || SharedHomeInventoryTransaction.Busy || !SharedHomeSafeInventory.Ready || !CharacterMainControl.Main?.CharacterItem) return;
         if (!MatchesContext(_context)) return;
@@ -128,8 +135,8 @@ internal static class SharedHomeLoadouts
         _nextReport = Time.unscaledTime + (_changed ? .25f : 1f);
         _changed = false;
         if (_lastSent != null && _lastSent.SequenceEqual(bytes)) return;
+        SharedHome.SendPrivate(6, bytes, periodic: periodic);
         _lastSent = bytes;
-        SharedHome.SendPrivate(6, bytes);
     }
     internal static void Receive(NetPeer sender, byte kind, byte[] bytes)
     {
@@ -147,47 +154,56 @@ internal static class SharedHomeLoadouts
                 Players[sender] = key;
                 SendLoadout(sender, key, context, hello.Load<ItemTreeData>("character")).Forget();
             }
-            else if (kind == 6 && Players.TryGetValue(sender, out var key))
-            {
-                // Validate the native tree before retaining the report in the host save.
-                var report = new ES3File(bytes);
-                var context = report.Load<string>("context");
-                if (!ValidContext(context)) return;
-                var tree = report.Load<ItemTreeData>("character");
-                if (tree?.entries == null || tree.entries.Count == 0 || tree.entries.Count > 10000) return;
-                var created = NewPlayers.Contains(sender);
-                if (created && (!report.Load<bool>("created") || !report.KeyExists("face"))) return;
-                if (LastReports.TryGetValue(sender, out var previous) && previous.SequenceEqual(bytes)) return;
-                var firstReport = !LastReports.ContainsKey(sender);
-                LastReports[sender] = bytes;
-                var saveKey = ContextKey(key, context);
-                if (!report.KeyExists(SharedHomeSafeInventory.ProfileKey))
-                {
-                    var saved = SavesSystem.Load<byte[]>(saveKey);
-                    var previousProfile = saved == null ? null : new ES3File(saved);
-                    if (previousProfile?.KeyExists(SharedHomeSafeInventory.ProfileKey) == true)
-                        report.Save(SharedHomeSafeInventory.ProfileKey, previousProfile.Load<InventoryData>(SharedHomeSafeInventory.ProfileKey));
-                }
-                if (SharedHomeCharacterContext.IsTemporary(context)) SharedHomeTemporaryLoadouts.Save(saveKey, report.LoadRawBytes());
-                else SavesSystem.Save(saveKey, report.LoadRawBytes());
-                if (report.KeyExists("face")) SavesSystem.Save(key + "/Face", report.Load<CustomFaceSettingData>("face"));
-                var deaths = new ES3File(false);
-                foreach (var deathKey in DeathKeys)
-                    if (report.KeyExists(deathKey)) deaths.Save(deathKey, report.Load(deathKey));
-                if (!SharedHomeCharacterContext.IsTemporary(context) && deaths.GetKeys().Length > 0)
-                    SavesSystem.Save(key + "/Deaths", deaths.LoadRawBytes());
-                SharedHome.MarkPlayerDirty();
-                if (created)
-                {
-                    SavesSystem.Save(key + "/Created", true);
-                    NewPlayers.Remove(sender);
-                    SharedHomeCharacterCreation.SendDestination(sender).Forget();
-                }
-                else if (firstReport) LateJoinScene.SendDestination(sender).Forget();
-            }
+            else if (kind == 6) TryApplyReport(sender, bytes);
         }
         else if (kind == 5 && _requested && new ES3File(bytes).Load<string>("context") == _context) _pending = bytes;
         else if (kind == 11) SharedHomeCharacterCreation.JoinHost(bytes).Forget();
+    }
+
+    internal static bool TryApplyReport(NetPeer sender, byte[] bytes)
+    {
+        if (!Players.TryGetValue(sender, out var key)) return false;
+        // Validate the native tree before retaining the report in the host save.
+        var report = new ES3File(bytes);
+        var context = report.Load<string>("context");
+        if (!ValidContext(context)) return false;
+        var tree = report.Load<ItemTreeData>("character");
+        if (tree?.entries == null || tree.entries.Count == 0 || tree.entries.Count > 10000) return false;
+        var created = NewPlayers.Contains(sender);
+        if (created && (!report.Load<bool>("created") || !report.KeyExists("face"))) return false;
+        if (LastReports.TryGetValue(sender, out var previous) && previous.SequenceEqual(bytes)) return true;
+        var firstReport = !LastReports.ContainsKey(sender);
+        var saveKey = ContextKey(key, context);
+        if (!report.KeyExists(SharedHomeSafeInventory.ProfileKey))
+        {
+            var saved = SavesSystem.Load<byte[]>(saveKey);
+            var previousProfile = saved == null ? null : new ES3File(saved);
+            if (previousProfile?.KeyExists(SharedHomeSafeInventory.ProfileKey) == true)
+                report.Save(SharedHomeSafeInventory.ProfileKey, previousProfile.Load<InventoryData>(SharedHomeSafeInventory.ProfileKey));
+        }
+        // Parse the optional fields before making the first save change.
+        var temporary = SharedHomeCharacterContext.IsTemporary(context);
+        var hasFace = report.KeyExists("face");
+        var face = hasFace ? report.Load<CustomFaceSettingData>("face") : default;
+        var deaths = new ES3File(false);
+        foreach (var deathKey in DeathKeys)
+            if (report.KeyExists(deathKey)) deaths.Save(deathKey, report.Load(deathKey));
+        var deathBytes = !temporary && deaths.GetKeys().Length > 0 ? deaths.LoadRawBytes() : null;
+        var profile = report.LoadRawBytes();
+        if (temporary) SharedHomeTemporaryLoadouts.Save(saveKey, profile);
+        else SavesSystem.Save(saveKey, profile);
+        if (hasFace) SavesSystem.Save(key + "/Face", face);
+        if (deathBytes != null) SavesSystem.Save(key + "/Deaths", deathBytes);
+        if (created) SavesSystem.Save(key + "/Created", true);
+        LastReports[sender] = bytes;
+        SharedHome.MarkPlayerDirty();
+        if (created)
+        {
+            NewPlayers.Remove(sender);
+            SharedHomeCharacterCreation.SendDestination(sender).Forget();
+        }
+        else if (firstReport) LateJoinScene.SendDestination(sender).Forget();
+        return true;
     }
     private static async UniTaskVoid SendLoadout(NetPeer sender, string key, string context, ItemTreeData nativeCharacter)
     {
@@ -268,7 +284,11 @@ internal static class SharedHomeLoadouts
     }
     internal static void Reset()
     {
-        Flush();
+        try { Flush(); }
+        catch (Exception error) when (NetService.QuittingSharedGuest)
+        {
+            Debug.LogWarning($"[SharedHome] Final report failed: {error.Message}");
+        }
         _generation++;
         Unwatch();
         Personal.TryGetValue(_context ?? string.Empty, out var personal);

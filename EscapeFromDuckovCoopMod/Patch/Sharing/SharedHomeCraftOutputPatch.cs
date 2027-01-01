@@ -4,6 +4,15 @@ using System.Runtime.CompilerServices;
 
 namespace EscapeFromDuckovCoopMod;
 
+// The native CraftTask resets its busy flag even when a second invocation
+// skipped crafting. Stop the second click before it can enter that task.
+[HarmonyPatch(typeof(CraftView), "OnCraftButtonClicked")]
+internal static class SharedHomeCraftClickPatch
+{
+    private static bool Prefix(bool ___crafting) =>
+        !SharedHome.Active || (!___crafting && !(SharedHome.Guest && SharedHomeInventoryTransaction.Busy));
+}
+
 [HarmonyPatch]
 internal static class SharedHomeCraftOutputPatch
 {

@@ -12,6 +12,7 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
     private const double ReceiveBudgetSeconds = 0.004;
     private const double HandshakeTimeoutSeconds = 20;
     private const double ReportSeconds = 30;
+    private const uint PackingAck = WireCompression.Offer + 1;
     private readonly bool _isServer;
     private readonly string _version;
     private readonly Func<ulong, bool> _allowIncoming;
@@ -56,7 +57,7 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
             _running = true;
             _quitReported = false;
             _nextStatusAt = _nextLatencyAt = 0;
-            CoopLogSystem.WriteNetworkDiagnostic($"[SteamSockets] Started role={(_isServer ? "host" : "client")} protocol={SteamPacketCodec.LobbyProtocol} metricsIntervalSec={ReportSeconds} metricsVersion=3");
+            CoopLogSystem.WriteNetworkDiagnostic($"[SteamSockets] Started role={(_isServer ? "host" : "client")} protocol={SteamPacketCodec.LobbyProtocol} metricsIntervalSec={ReportSeconds} metricsVersion=4");
             return true;
         }
         catch (Exception ex)
@@ -80,18 +81,40 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
 
     private bool TryUpdateMetrics(SteamPeer peer, double now)
     {
-        if (peer.Closed || !_api.GetStatus(peer.Handle, out var status))
+        SteamNetConnectionRealTimeStatus_t status = default;
+        var sampled = !peer.Closed && peer.LanesActive &&
+            ((ISteamLaneApi)_api).TryLaneStatus(peer.Handle, out status, peer.LaneStatus);
+        if (peer.Closed || !sampled && !_api.GetStatus(peer.Handle, out status))
         {
             peer.Metrics = default;
             return false;
         }
-        peer.Metrics = new SteamNetworkMetrics(in status, peer, now);
+        peer.Metrics = new SteamNetworkMetrics(in status, peer, now, sampled);
         return true;
     }
 
-    internal double SampleQueueMs(SteamPeer peer) =>
-        !peer.Closed && _api.GetStatus(peer.Handle, out var status)
+    public override int GetReliableQueueLength(CoopPeer peer)
+    {
+        if (peer is not SteamPeer steam || steam.Closed) return -1;
+        var sample = steam.Metrics;
+        // Steam exposes bytes, not packet counts. Estimate MTU-sized packets
+        // without including already transmitted data awaiting ACK.
+        var bytes = sample.IsValid && _now() - sample.SampleTime < 0.5 ? Math.Max(0, sample.PendingReliableBytes) : 0;
+        return steam.PendingReliable.Count + bytes / 1200;
+    }
+
+    internal double SampleQueueMs(SteamPeer peer) => SampleQueueMs(peer,
+        _isServer && (peer.AiEpoch == 0 || peer.AwaitingAiGate) ? SteamLanes.State : SteamLanes.Combat);
+
+    private double SampleQueueMs(SteamPeer peer, ushort lane)
+    {
+        if (peer.Closed) return -1;
+        if (peer.LanesActive)
+            return ((ISteamLaneApi)_api).TryLaneStatus(peer.Handle, out _, peer.LaneStatus)
+                ? peer.LaneStatus[lane].m_usecQueueTime.m_SteamNetworkingMicroseconds / 1000d : -1d;
+        return _api.GetStatus(peer.Handle, out var status)
             ? status.m_usecQueueTime.m_SteamNetworkingMicroseconds / 1000d : -1d;
+    }
 
     public override void PollEvents()
     {
@@ -103,6 +126,8 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
         var drained = false;
         for (var i = 0; _running && i < MaxPacketsPerPoll && _now() < deadline; i++)
         {
+            if (!_isServer && _connected.Count > 0 && _connected[0] is SteamPeer client &&
+                DrainOneAi(client)) continue;
             if (_api.Receive(_receive)) continue;
             drained = true;
             break;
@@ -186,6 +211,44 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
         SendFrame(peer, writer.Data, 0, writer.Length, DeliveryMethod.ReliableOrdered, kind);
     }
 
+    private void MarkReady(SteamPeer peer)
+    {
+        if (peer.Closed) return;
+        peer.AwaitingLaneAck = false;
+        peer.Ready = true;
+        peer.ReportStartedAt = _now();
+        _connected.Add(peer);
+        // A v2 peer already ignores empty Data frames. Keep Hello, Accept
+        // and the four-lane handshake unchanged, including for old builds.
+        SendSignal(peer, WireCompression.Offer);
+        CoopLogSystem.WriteNetworkDiagnostic($"[SteamSockets] Connected peer={peer.EndPoint} version={_version} sendLanes={(peer.LanesActive ? SteamLanes.Count : 1)}");
+        Listener.OnPeerConnected(peer);
+    }
+
+    private void SendSignal(SteamPeer peer, uint signal) =>
+        SendFrame(peer, Array.Empty<byte>(), 0, 0, DeliveryMethod.ReliableOrdered, SteamPacketKind.Data, signal);
+
+    private void AdvanceAi(SteamPeer peer, uint epoch)
+    {
+        if (epoch != (peer.AiEpoch == 0 ? SteamPeer.FirstEpoch : peer.AiEpoch + 1))
+        {
+            Disconnect(peer, "Invalid AI scene order");
+            return;
+        }
+        peer.AiEpoch = epoch;
+    }
+
+    // Drain in order before reading the next native packet, under the same
+    // per-frame time and packet budgets as ordinary receive work.
+    private bool DrainOneAi(SteamPeer peer)
+    {
+        if (peer.Closed || peer.EarlyAi.Count == 0 || peer.EarlyAi.Peek().Epoch > peer.AiEpoch) return false;
+        var pending = peer.EarlyAi.Dequeue();
+        peer.EarlyAiBytes -= pending.Frame.Length;
+        if (pending.Epoch == peer.AiEpoch) Receive(peer.Handle, pending.Frame, pending.Frame.Length, pending.Arrival);
+        return true;
+    }
+
     private void Receive(uint handle, byte[] buffer, int length, SteamArrival arrival)
     {
         if (!_peers.TryGetValue(handle, out var peer) || peer.Closed) return;
@@ -199,7 +262,7 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
             var reader = new CoopPacketReader(buffer, SteamPacketCodec.HeaderSize, length - SteamPacketCodec.HeaderSize);
             if (kind != SteamPacketKind.Data)
             {
-                if (peer.Ready || delivery != DeliveryMethod.ReliableOrdered ||
+                if (peer.Ready || peer.AwaitingLaneAck || delivery != DeliveryMethod.ReliableOrdered ||
                     (_isServer ? kind != SteamPacketKind.Hello : kind != SteamPacketKind.Accept))
                 {
                     Disconnect(peer, "Unexpected handshake");
@@ -210,17 +273,109 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
                     Disconnect(peer, "Mod version mismatch");
                     return;
                 }
-                if (_isServer) SendHandshake(peer, SteamPacketKind.Accept);
-                if (peer.Closed) return;
-                peer.Ready = true;
-                peer.ReportStartedAt = _now();
-                _connected.Add(peer);
-                CoopLogSystem.WriteNetworkDiagnostic($"[SteamSockets] Connected peer={peer.EndPoint} version={_version}");
-                Listener.OnPeerConnected(peer);
+                var offered = sequence == SteamLanes.Offer && _api is ISteamLaneApi;
+                if (offered && ((ISteamLaneApi)_api).TryConfigureLanes(handle))
+                    peer.LaneStatus = new SteamNetConnectionRealTimeLaneStatus_t[SteamLanes.Count];
+                else if (offered)
+                    CoopLogSystem.WriteNetworkDiagnostic($"[SteamSockets] Lane setup unavailable peerId={peer.Id} sendLanes=1");
+                if (_isServer)
+                {
+                    SendHandshake(peer, SteamPacketKind.Accept);
+                    // Nothing on a different lane may overtake Accept and be
+                    // discarded by a peer still waiting for the version check.
+                    if (peer.LanesActive)
+                    {
+                        peer.AwaitingLaneAck = true;
+                        return;
+                    }
+                }
+                else if (offered)
+                {
+                    // Outbound lanes configure independently. Acknowledge even
+                    // when the local SDK must keep sending on the default lane.
+                    SendFrame(peer, Array.Empty<byte>(), 0, 0, DeliveryMethod.ReliableOrdered, SteamPacketKind.Data);
+                }
+                MarkReady(peer);
                 return;
             }
-            if (!peer.Ready || reader.AvailableBytes == 0) return;
-            var op = (Op)buffer[SteamPacketCodec.HeaderSize];
+            // Actual client data may arrive before the empty ack; either proves
+            // the client processed Accept. Dispatch that first RPC normally.
+            if (peer.AwaitingLaneAck) MarkReady(peer);
+            if (peer.Closed || !peer.Ready) return;
+            if (reader.AvailableBytes == 0)
+            {
+                // Both signals travel on ordered lane zero. Other lanes may
+                // overtake our ACK, so enable decoding upon receiving Offer.
+                if (delivery == DeliveryMethod.ReliableOrdered && sequence == WireCompression.Offer && !peer.PackingOffered)
+                {
+                    peer.PackingOffered = true;
+                    SendSignal(peer, PackingAck);
+                }
+                else if (delivery == DeliveryMethod.ReliableOrdered && sequence == PackingAck &&
+                         peer.PackingOffered && !peer.PackingEnabled)
+                {
+                    peer.PackingEnabled = true;
+                    if (_isServer && peer.LanesActive)
+                    {
+                        // Drain any initial AI packets sent on the state lane
+                        // before allowing the new combat stream to take over.
+                        peer.AiEpoch = SteamPeer.FirstEpoch;
+                        SendSignal(peer, peer.AiEpoch);
+                    }
+                }
+                else if (!_isServer && peer.PackingOffered && delivery == DeliveryMethod.ReliableOrdered &&
+                         sequence == SteamPeer.FirstEpoch) AdvanceAi(peer, sequence);
+                return;
+            }
+            var stamped = !_isServer && peer.PackingOffered && delivery == DeliveryMethod.ReliableOrdered &&
+                          (sequence >> 24) == (SteamPeer.FirstEpoch >> 24);
+            if (stamped)
+            {
+                var wireOp = WireCompression.ReadOp(buffer, SteamPacketCodec.HeaderSize, reader.AvailableBytes);
+                if (SteamLanes.OrderedAi(wireOp))
+                {
+                    if (sequence < peer.AiEpoch) return; // Previous scene, no longer valid.
+                    if (sequence > peer.AiEpoch)
+                    {
+                        if (peer.EarlyAi.Count >= 1024 || peer.EarlyAiBytes + length > 2 * 1024 * 1024)
+                        {
+                            Disconnect(peer, "AI scene queue exceeded limit");
+                            return;
+                        }
+                        peer.EarlyAi.Enqueue((sequence, buffer.AsSpan(0, length).ToArray(), arrival));
+                        peer.EarlyAiBytes += length;
+                        return;
+                    }
+                }
+                else if (!SteamLanes.SceneBoundary(wireOp))
+                    throw new InvalidOperationException("Unexpected AI epoch stamp");
+            }
+            if (buffer[SteamPacketCodec.HeaderSize] == WireCompression.Marker)
+            {
+                if (!peer.PackingOffered)
+                {
+                    Disconnect(peer, "Unnegotiated compressed frame");
+                    return;
+                }
+                var decoded = WireCompression.Unpack(buffer, SteamPacketCodec.HeaderSize, reader.AvailableBytes,
+                    delivery, SteamPacketCodec.MaxMessageSize - SteamPacketCodec.HeaderSize);
+                peer.Traffic.Decoded(decoded.Length, reader.AvailableBytes);
+                reader = new CoopPacketReader(decoded, 0, decoded.Length);
+            }
+            var op = (Op)reader.RawData[reader.Position];
+            // A shared transaction must never bypass its profile's order
+            // barrier by advertising an unreliable or sequenced delivery.
+            if (op == Op.SHARED_HOME && delivery != DeliveryMethod.ReliableOrdered)
+            {
+                Disconnect(peer, "Invalid shared-home delivery mode");
+                return;
+            }
+            if (_isServer && peer.PendingState != null && SteamPacketCodec.IsReliable(delivery) &&
+                SteamLanes.For(op) == SteamLanes.State)
+            {
+                peer.FlushState();
+                if (peer.Closed || !_running) return;
+            }
             var overtakeMs = peer.Arrivals.Observe(in arrival, delivery, op);
             if (!peer.AcceptSequence(delivery, sequence)) return;
             _statistics.IncrementPacketsReceived();
@@ -236,9 +391,12 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
             }
             catch (Exception ex)
             {
-                // Messages have independent boundaries. A stale Unity object or a
-                // rejected RPC does not invalidate the Steam connection itself.
-                Debug.LogError($"[SteamSockets] RPC failed peer={peer.EndPoint} op={buffer[SteamPacketCodec.HeaderSize]} bytes={length - SteamPacketCodec.HeaderSize} delivery={delivery}: {ex}");
+                // Shared-home RPCs are dependent. In particular, a truncated
+                // outer payload can fail before SharedHome.Handle sees it.
+                // Do not dispatch a following withdrawal acknowledgement.
+                if (op == Op.SHARED_HOME || (stamped && SteamLanes.SceneBoundary(op)))
+                    Disconnect(peer, $"Ordered RPC could not be processed: {op}");
+                Debug.LogError($"[SteamSockets] RPC failed peer={peer.EndPoint} op={op} bytes={length - SteamPacketCodec.HeaderSize} delivery={delivery}: {ex}");
             }
             finally
             {
@@ -246,6 +404,7 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
                 peer.OvertakeMs = previousOvertake;
                 peer.Traffic.Received(op, length, arrival.AgeMs, (_now() - started) * 1000d);
             }
+            if (!peer.Closed && stamped && SteamLanes.SceneBoundary(op)) AdvanceAi(peer, sequence);
         }
         catch (Exception ex)
         {
@@ -257,10 +416,15 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
     internal void Send(SteamPeer peer, byte[] data, int offset, int length, DeliveryMethod delivery)
     {
         if (!peer.Ready || peer.Closed) return;
+        if (!_isServer && peer.PendingState != null && SteamPacketCodec.IsReliable(delivery) &&
+            data != null && length > 0 && (uint)offset < (uint)data.Length &&
+            SteamLanes.For((Op)data[offset]) == SteamLanes.State)
+            peer.FlushState();
         SendFrame(peer, data, offset, length, delivery, SteamPacketKind.Data);
     }
 
-    private void SendFrame(SteamPeer peer, byte[] data, int offset, int length, DeliveryMethod delivery, SteamPacketKind kind)
+    private void SendFrame(SteamPeer peer, byte[] data, int offset, int length, DeliveryMethod delivery,
+        SteamPacketKind kind, uint signal = 0)
     {
         if (!_running || peer.Closed) return;
         if (data == null || offset < 0 || length < 0 || offset > data.Length - length || length > SteamPacketCodec.MaxMessageSize - SteamPacketCodec.HeaderSize)
@@ -268,29 +432,78 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
             Disconnect(peer, "Message exceeds Steam transport limit");
             return;
         }
+        var payload = kind == SteamPacketKind.Data && length > 0;
+        var op = payload ? (Op)data[offset] : default;
+        var lane = payload && peer.LanesActive ? SteamLanes.For(op) : (ushort)0;
+        if (_isServer && peer.LanesActive)
+        {
+            if (signal == SteamPeer.FirstEpoch) lane = SteamLanes.State;
+            if (payload && SteamLanes.OrderedAi(op))
+            {
+                if (peer.AiEpoch == 0 || peer.AwaitingAiGate) lane = SteamLanes.State;
+                else if (delivery == DeliveryMethod.ReliableOrdered) signal = peer.AiEpoch;
+            }
+            if (payload && delivery == DeliveryMethod.ReliableOrdered && SteamLanes.SceneBoundary(op))
+            {
+                // A correction (Join kind 2) and repeat GateRelease are not new
+                // scenes. Between load and first release everything stays ordered
+                // on State, including any initial reliable AI baseline.
+                var begin = op == Op.SCENE_BEGIN_LOAD ||
+                            (op == Op.SCENE_JOIN && length > 1 && data[offset + 1] == 0);
+                if (begin || (peer.AwaitingAiGate && op == Op.SCENE_GATE_RELEASE))
+                {
+                    peer.AwaitingAiGate = begin;
+                    if (peer.AiEpoch != 0) signal = ++peer.AiEpoch;
+                }
+            }
+        }
+        var reliable = SteamPacketCodec.IsReliable(delivery);
+        var defer = false;
+        if (payload && peer.PackingEnabled && length >= WireCompression.Minimum)
+        {
+            // Keep large host sends off the main thread. Leave small frames,
+            // latency-sensitive traffic and explicit client saves synchronous.
+            defer = _isServer && reliable && lane == SteamLanes.State && length >= 8192 &&
+                    WireCompression.Candidate(data, offset, length);
+            if (!defer && WireCompression.TryPack(data, offset, length, delivery) is { } packed)
+            {
+                peer.Traffic.Encoded(length, packed.Length);
+                data = packed;
+                offset = 0;
+                length = packed.Length;
+            }
+        }
         var size = length + SteamPacketCodec.HeaderSize;
         var buffer = ArrayPool<byte>.Shared.Rent(size);
         try
         {
-            SteamPacketCodec.WriteHeader(buffer, kind, delivery, peer.NextSequence(delivery));
+            var offer = kind == SteamPacketKind.Hello && _api is ISteamLaneApi ||
+                        kind == SteamPacketKind.Accept && peer.LanesActive;
+            SteamPacketCodec.WriteHeader(buffer, kind, delivery,
+                signal != 0 ? signal : offer ? SteamLanes.Offer : peer.NextSequence(delivery));
             Buffer.BlockCopy(data, offset, buffer, SteamPacketCodec.HeaderSize, length);
             var flags = SteamPacketCodec.SendFlags(delivery);
-            if (kind == SteamPacketKind.Data && length > 0)
+            if (defer)
             {
-                var op = (Op)buffer[SteamPacketCodec.HeaderSize];
-                peer.Traffic.Sent(op, size, SteamPacketCodec.IsReliable(delivery));
+                if (!peer.PendingReliable.Enqueue(buffer, size, flags, _now(), lane, delivery))
+                    Disconnect(peer, "Steam reliable pending queue exceeded limit");
+                return;
+            }
+            if (payload)
+            {
+                peer.Traffic.Sent(op, size, reliable);
                 // Do not conflate time-based samples with the queue seen at combat send attempts.
                 if (op == Op.AI_HEALTH_REPORT || op == Op.AI_HEALTH_BROADCAST || op == Op.PLAYER_DAMAGE_FORWARD)
                 {
-                    peer.Traffic.BeforeSend(op, SampleQueueMs(peer), peer.PendingReliable.Count > 0);
+                    peer.Traffic.BeforeSend(op, SampleQueueMs(peer, lane), peer.PendingReliable.HasPending(lane));
                 }
             }
-            if (SteamPacketCodec.IsReliable(delivery) && peer.PendingReliable.Count > 0)
+            if (reliable && peer.PendingReliable.HasPending(lane))
             {
-                QueueReliable(peer, buffer, size, flags);
+                QueueReliable(peer, buffer, size, flags, lane);
                 return;
             }
-            var result = _api.Send(peer.Handle, buffer, size, flags);
+            var result = SendNative(peer, buffer, size, flags, lane);
             if (result == EResult.k_EResultOK)
             {
                 _statistics.IncrementPacketsSent();
@@ -299,10 +512,10 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
             }
             peer.SendFailures++;
             if (peer.SendFailures == 1 || peer.SendFailures % 100 == 0)
-                CoopLogSystem.WriteNetworkDiagnostic($"[SteamSockets] Send failed peer={peer.EndPoint} result={result} delivery={delivery} bytes={size}");
+                CoopLogSystem.WriteNetworkDiagnostic($"[SteamSockets] Send failed peer={peer.EndPoint} result={result} delivery={delivery} lane={lane} bytes={size}");
             if (result == EResult.k_EResultLimitExceeded && SteamPacketCodec.IsReliable(delivery))
             {
-                QueueReliable(peer, buffer, size, flags);
+                QueueReliable(peer, buffer, size, flags, lane);
                 return;
             }
             if (SteamPacketCodec.IsReliable(delivery) || (result != EResult.k_EResultLimitExceeded && result != EResult.k_EResultIgnored))
@@ -311,13 +524,17 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
         finally { ArrayPool<byte>.Shared.Return(buffer); }
     }
 
-    private void QueueReliable(SteamPeer peer, byte[] data, int length, int flags)
+    private EResult SendNative(SteamPeer peer, byte[] data, int length, int flags, ushort lane) =>
+        lane == 0 ? _api.Send(peer.Handle, data, length, flags)
+                  : ((ISteamLaneApi)_api).SendOnLane(peer.Handle, data, length, flags, lane);
+
+    private void QueueReliable(SteamPeer peer, byte[] data, int length, int flags, ushort lane)
     {
-        if (!peer.PendingReliable.Enqueue(data, length, flags, _now()))
+        if (!peer.PendingReliable.Enqueue(data, length, flags, _now(), lane))
             Disconnect(peer, "Steam reliable pending queue exceeded limit");
     }
 
-    private void FlushReliable()
+    private void FlushReliable(bool force = false)
     {
         var deadline = _now() + ReceiveBudgetSeconds;
         var attempts = 0;
@@ -329,25 +546,31 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
                 Disconnect(peer, "Steam reliable send queue stalled");
                 continue;
             }
-            while (!peer.Closed && peer.PendingReliable.Count > 0 && attempts < 64 && _now() < deadline)
+            for (ushort lane = 0; lane < (peer.LanesActive ? SteamLanes.Count : 1); lane++)
             {
-                var frame = peer.PendingReliable.Peek();
-                attempts++;
-                var result = _api.Send(peer.Handle, frame.Data, frame.Data.Length, frame.Flags);
-                if (result == EResult.k_EResultLimitExceeded) break;
-                if (result != EResult.k_EResultOK)
+                while (!peer.Closed && peer.PendingReliable.HasPending(lane) && attempts < 64 && _now() < deadline)
                 {
-                    Disconnect(peer, $"Steam reliable retry failed: {result}");
-                    break;
+                    if (!peer.PendingReliable.Prepare(lane, peer.Traffic, _now(), force, out var firstAttempt)) break;
+                    var frame = peer.PendingReliable.Peek(lane);
+                    attempts++;
+                    var result = SendNative(peer, frame.Data, frame.Data.Length, frame.Flags, lane);
+                    if (result == EResult.k_EResultLimitExceeded) break;
+                    if (result != EResult.k_EResultOK)
+                    {
+                        Disconnect(peer, $"Steam reliable retry failed: {result}");
+                        break;
+                    }
+                    var sentAt = _now();
+                    // A short backlog can start and clear between two periodic samples.
+                    if (!firstAttempt && frame.Data.Length > SteamPacketCodec.HeaderSize &&
+                        SteamPacketCodec.TryRead(frame.Data, frame.Data.Length, out var kind, out _, out _) && kind == SteamPacketKind.Data)
+                        peer.Traffic.Retried(WireCompression.ReadOp(frame.Data, SteamPacketCodec.HeaderSize,
+                                frame.Data.Length - SteamPacketCodec.HeaderSize),
+                            peer.PendingReliable.OldestPendingAgeMs(sentAt, lane));
+                    peer.PendingReliable.Dequeue(sentAt, lane);
+                    _statistics.IncrementPacketsSent();
+                    _statistics.AddBytesSent(frame.Data.Length);
                 }
-                var sentAt = _now();
-                // A short backlog can start and clear between two periodic samples.
-                if (frame.Data.Length > SteamPacketCodec.HeaderSize &&
-                    SteamPacketCodec.TryRead(frame.Data, frame.Data.Length, out var kind, out _, out _) && kind == SteamPacketKind.Data)
-                    peer.Traffic.Retried((Op)frame.Data[SteamPacketCodec.HeaderSize], peer.PendingReliable.OldestPendingAgeMs(sentAt));
-                peer.PendingReliable.Dequeue(sentAt);
-                _statistics.IncrementPacketsSent();
-                _statistics.AddBytesSent(frame.Data.Length);
             }
         }
     }
@@ -367,6 +590,9 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
         foreach (var request in requests)
         {
             var peer = request.Key;
+            // Apply a fully received report before the listener removes
+            // authorization and returns any unacknowledged inventory escrow.
+            peer.FlushState();
             if (peer.Ready) WriteReport(peer, _now(), "disconnect");
             peer.PendingReliable.Clear();
             // A failed send can queue a disconnect before Steam dispatches the close callback.
@@ -398,7 +624,8 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
         if (!manual) peer.ReportStartedAt = now;
         var report = $"[SteamMetrics] role={(_isServer ? "host" : "client")} peerId={peer.Id} reason={reason} " +
                      $"{peer.Samples.Summary(now)} appPeakB={peer.PendingReliable.PeakPendingBytes} " +
-                     $"sendFailures={peer.SendFailures} trafficSec={seconds:F2}{peer.Hits.Summary(!manual)} {traffic}";
+                     $"sendFailures={peer.SendFailures} wireCodec={(peer.PackingEnabled ? 1 : 0)} " +
+                     $"trafficSec={seconds:F2}{peer.Hits.Summary(!manual)} {traffic}";
         if (manual) CoopLogSystem.WriteNetworkDiagnostic(report);
         else CoopSessionLog.Write("Network", report);
     }
@@ -416,7 +643,7 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
                     $"[SteamSockets] peer={peer.EndPoint} ready={peer.Ready} ping={m.PingMs}ms " +
                     $"quality={m.LocalQuality:F2}/{m.RemoteQuality:F2} " +
                     $"pendingReliable={m.PendingReliableBytes}B pendingUnreliable={m.PendingUnreliableBytes}B " +
-                    $"unacked={m.UnackedReliableBytes}B queue={m.NativeQueueUs}us nativeQueueMs={m.NativeQueueMs:F2} " +
+                    $"unacked={m.UnackedReliableBytes}B {m.QueueSummary()} " +
                     $"queuedReliable={m.AppQueueCount} queuedReliableBytes={m.AppQueueBytes}B " +
                     $"peakPendingBytes={m.AppQueuePeakBytes}B oldestPendingAgeMs={m.AppQueueAgeMs:F2} " +
                     $"sendFailures={m.SendFailures}");
@@ -425,15 +652,24 @@ internal sealed class SteamSocketsTransport : CoopNetworkManager
         }
     }
 
-    public override void Stop()
+    public override void Stop() => Stop(false);
+
+    internal void Stop(bool finishGuestReports)
     {
+        // One bounded retry pass, then let Steam finish submitted reliable
+        // bytes on a voluntary exit. No sleeping or waiting for a remote ACK.
+        var linger = _running && !_isServer && finishGuestReports;
+        if (linger || (_running && _isServer)) FlushReliable(force: true);
         _running = false;
         foreach (var peer in _peers.Values)
         {
             if (peer.Ready) WriteReport(peer, _now(), "stop");
+            var graceful = linger && peer.Ready && !peer.Closed;
+            if (graceful && peer.PendingReliable.Count > 0)
+                CoopSessionLog.Write("Network", $"[SteamSockets] Unsent at close bytes={peer.PendingReliable.PendingBytes}");
             peer.Closed = true;
             peer.PendingReliable.Clear();
-            _api.Close(peer.Handle, ClosingRoom ? RoomClosedReason : "Network stopped");
+            _api.Close(peer.Handle, ClosingRoom ? RoomClosedReason : "Network stopped", graceful);
         }
         _peers.Clear();
         _connected.Clear();

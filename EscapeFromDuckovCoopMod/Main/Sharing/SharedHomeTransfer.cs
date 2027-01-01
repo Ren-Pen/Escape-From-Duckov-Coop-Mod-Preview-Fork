@@ -14,6 +14,16 @@ internal static class SharedHomeTransfer
         internal int Received;
     }
     private static readonly Dictionary<NetPeer, Pending> Incoming = new();
+    internal static bool HasPartial(NetPeer peer) => peer != null && Incoming.ContainsKey(peer);
+
+    internal static bool FitsReceipt(string token, byte[] profile)
+    {
+        var header = new NetDataWriter();
+        header.Put(token);
+        header.Put(true);
+        header.Put(profile.Length);
+        return profile.Length <= MaxLength - header.Length;
+    }
 
     internal static void Send(SharedHomeRpc message, NetPeer peer = null)
     {
@@ -62,6 +72,8 @@ internal static class SharedHomeTransfer
                 throw new InvalidOperationException("Invalid shared home chunk header");
             if (offset == 0)
             {
+                if (HasPartial(peer))
+                    throw new InvalidOperationException("Interrupted shared transfer");
                 Incoming[peer] = new Pending { Id = id, Message = new SharedHomeRpc {
                     Kind = kind, Session = chunk.Session, Revision = chunk.Revision, Data = new byte[total] } };
             }

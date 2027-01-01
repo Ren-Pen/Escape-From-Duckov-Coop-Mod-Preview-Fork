@@ -11,7 +11,7 @@ internal interface ISteamSocketsApi : IDisposable
     EResult Accept(uint connection);
     bool Attach(uint connection);
     bool WasRoomClosed(uint connection);
-    void Close(uint connection, string reason);
+    void Close(uint connection, string reason, bool linger = false);
     EResult Send(uint connection, byte[] data, int length, int flags);
     bool Receive(Action<uint, byte[], int, SteamArrival> dispatch);
     bool GetStatus(uint connection, out SteamNetConnectionRealTimeStatus_t status);

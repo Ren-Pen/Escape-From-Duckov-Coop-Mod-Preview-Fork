@@ -231,6 +231,9 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
         }
 
         if (_initialized) RefreshHostOnlyControls();
+        if (_initialized && _visible && _updatesPage && _updatesPage.activeInHierarchy &&
+            Time.unscaledTime >= _nextUpdateRefresh)
+            RefreshUpdateControls();
     }
 
     public void Toggle()
@@ -430,6 +433,8 @@ public sealed partial class AISyncSettingsUI : MonoBehaviour
 
         var networkContent = CreatePage("network", pagesContainer.transform);
         CreateNavButton(nav, "network", CoopLocalization.Get("ui.settings.nav.network"));
+
+        BuildUpdatesPage(nav, pagesContainer.transform);
 
         var aiSyncContent = CreatePage("aiSync", pagesContainer.transform);
         CreateNavButton(nav, "aiSync", CoopLocalization.Get("ui.settings.nav.aiSync"));

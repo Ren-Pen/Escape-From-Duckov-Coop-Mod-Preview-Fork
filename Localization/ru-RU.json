@@ -1181,6 +1181,98 @@
       "value": "Тема не влияет на цвета чата. Выберите сетевые показатели для отображения после номера версии вверху справа."
     },
     {
+      "key": "ui.settings.nav.updates",
+      "value": "Обновления"
+    },
+    {
+      "key": "ui.settings.updates.title",
+      "value": "Обновление мода кооператива"
+    },
+    {
+      "key": "ui.settings.updates.hint",
+      "value": "По умолчанию мод только проверяет наличие обновлений. После загрузки выйдите из сетевой игры, вернитесь в главное меню и нажмите «Установить и перезапустить». Эти настройки действуют только на этом компьютере."
+    },
+    {
+      "key": "ui.settings.updates.version",
+      "value": "Текущая версия"
+    },
+    {
+      "key": "ui.settings.updates.check",
+      "value": "Проверить сейчас"
+    },
+    {
+      "key": "ui.settings.updates.status",
+      "value": "Статус обновления"
+    },
+    {
+      "key": "ui.settings.updates.auto",
+      "value": "Проверять обновления при запуске"
+    },
+    {
+      "key": "ui.settings.updates.autoDownload",
+      "value": "Автоматически скачивать новые версии"
+    },
+    {
+      "key": "ui.settings.updates.source",
+      "value": "Источник загрузки"
+    },
+    {
+      "key": "update.idle",
+      "value": "Ожидание проверки обновлений"
+    },
+    {
+      "key": "update.checking",
+      "value": "Поиск обновлений…"
+    },
+    {
+      "key": "update.current",
+      "value": "Установлена последняя версия"
+    },
+    {
+      "key": "update.available",
+      "value": "Доступна новая версия {0}"
+    },
+    {
+      "key": "update.download",
+      "value": "Скачать обновление"
+    },
+    {
+      "key": "update.downloading",
+      "value": "Загрузка {0} · {1}%"
+    },
+    {
+      "key": "update.verifying",
+      "value": "Проверка {0}…"
+    },
+    {
+      "key": "update.ready",
+      "value": "Версия {0} готова к установке"
+    },
+    {
+      "key": "update.away",
+      "value": "Версия {0} готова. Для установки выйдите из сетевой игры в главное меню."
+    },
+    {
+      "key": "update.restarting",
+      "value": "Подготовка к перезапуску…"
+    },
+    {
+      "key": "update.failed",
+      "value": "Ошибка обновления. Повторите попытку или смените источник загрузки."
+    },
+    {
+      "key": "update.invalid",
+      "value": "Проверка не пройдена. Текущая версия сохранена."
+    },
+    {
+      "key": "update.unsupported",
+      "value": "Обновление доступно только для модов, установленных локально в Windows."
+    },
+    {
+      "key": "update.restart",
+      "value": "Установить и перезапустить"
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "Сеть"
     },

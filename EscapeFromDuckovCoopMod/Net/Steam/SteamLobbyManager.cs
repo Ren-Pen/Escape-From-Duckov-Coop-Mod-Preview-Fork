@@ -112,6 +112,7 @@ namespace EscapeFromDuckovCoopMod
         private readonly HashSet<CSteamID> _cancelledJoins = new();
         private bool _creationPending;
         private bool _awaitingCreatedLobbyEntry;
+        private bool _released;
         public bool IsHost => _isHost;
         public CSteamID CurrentLobbyId => _currentLobbyId;
 
@@ -393,6 +394,7 @@ namespace EscapeFromDuckovCoopMod
 
         public void LeaveLobby()
         {
+            if (_released) return;
             CancelPendingJoin();
             _awaitingCreatedLobbyEntry = false;
             _creationPending = false;
@@ -831,12 +833,36 @@ namespace EscapeFromDuckovCoopMod
             }
         }
 
-        private void OnDestroy()
+        // Also covers exiting with a pending lobby search and no transport.
+        private void OnApplicationQuit()
         {
-            LeaveLobby();
+            // Leaving the lobby can make the host disconnect this peer. Always
+            // submit the final loadout first, regardless of Unity script order.
+            try { if (NetService.Instance) NetService.Instance.ShutdownForExit(); }
+            finally { ReleaseLobby(); }
+        }
+        private void OnDestroy() => ReleaseLobby();
+
+        private void ReleaseLobby()
+        {
+            if (_released) return;
             LobbyListUpdated = null;
+            LobbyJoined = null;
+            try { LeaveLobby(); }
+            finally
+            {
+                _released = true;
+                _lobbyCreatedCallback?.Dispose();
+                _lobbyJoinResult?.Dispose();
+                _lobbyEnterCallback?.Dispose();
+                _lobbyChatUpdateCallback?.Dispose();
+                _lobbyMatchListCallback?.Dispose();
+                _gameLobbyJoinRequestedCallback?.Dispose();
+                _lobbyDataUpdateCallback?.Dispose();
+            }
             _availableLobbies.Clear();
             _lobbyMetadata.Clear();
+            if (Instance == this) Instance = null;
         }
     }
 }

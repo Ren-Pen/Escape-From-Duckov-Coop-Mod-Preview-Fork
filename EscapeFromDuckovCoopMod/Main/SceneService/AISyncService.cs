@@ -92,7 +92,6 @@ public sealed partial class AISyncService
     private readonly Dictionary<int, List<(int weaponTypeId, int buffId, int? layers, bool refresh)>> _clientPendingBuffs = new();
     private readonly Dictionary<int, float> _lastHealthBroadcastTime = new();
     private readonly Dictionary<int, PendingHealthBroadcast> _pendingHealthBroadcasts = new();
-    private readonly Dictionary<int, int> _lastSnapshotSignatures = new();
     private readonly Dictionary<int, int> _lastStateSignatures = new();
     private readonly Dictionary<int, int> _lastHealthSignatures = new();
     private readonly Dictionary<int, float> _clientNextMissingModelWarning = new();
@@ -229,6 +228,7 @@ public sealed partial class AISyncService
         AiQuestCredit.Reset();
         _reliablePriorityUntil = 0f;
         _serverSnapshotChunks.Clear();
+        _snapshotHistory.Clear();
         _nextChunkSend.Clear();
         _distantStates.Clear();
         _frameStates.Clear();
@@ -247,7 +247,6 @@ public sealed partial class AISyncService
             _drainingBuffIds.Clear();
             _lastHealthBroadcastTime.Clear();
             _pendingHealthBroadcasts.Clear();
-            _lastSnapshotSignatures.Clear();
             _lastStateSignatures.Clear();
             _lastHealthSignatures.Clear();
             _serverNextWatcherRefresh.Clear();
@@ -314,6 +313,7 @@ public sealed partial class AISyncService
     internal void OnSettingsChanged()
     {
         _nextChunkSend.Clear();
+        _snapshotHistory.Clear();
         _distantStates.Clear();
         _frameStates.Clear();
         var now = Time.unscaledTime;
@@ -465,6 +465,7 @@ public sealed partial class AISyncService
                 if (!activatedNow)
                 {
                     _serverWatchers.Remove(entry.Id);
+                    ForgetSnapshots(entry.Id);
                     ForgetDistantState(entry.Id);
                 }
             }
@@ -575,16 +576,25 @@ public sealed partial class AISyncService
         if (Service.playerStatuses.TryGetValue(context.Sender, out var player) && player != null)
             player.SupportsPackedAi = message.SupportsPackedAi;
         if (CheckAndHandleSyncBlock()) return;
-        if (_serverSnapshotChunks.ContainsKey(context.Sender)) return;
-        if (Service.netManager.GetReliableQueueLength(context.Sender) >= MaxReliableQueueBeforeSnapshot) return;
+        var pass = message.VehiclesOnly ? SnapshotPass.Vehicles :
+            message.ForceFull ? SnapshotPass.Full : SnapshotPass.Incremental;
+        // A full request can wait in the paced queue for available bandwidth.
+        if (pass != SnapshotPass.Full && Service.netManager.GetReliableQueueLength(context.Sender) >= MaxReliableQueueBeforeSnapshot) return;
+        if (_serverSnapshotChunks.TryGetValue(context.Sender, out var pending) && pending.Count > 0)
+        {
+            // A vehicle poll or host broadcast is not a complete response to
+            // this observer. Coalesce only with an actual full transfer.
+            if (pass != SnapshotPass.Full || pending.Peek().Pass == SnapshotPass.Full) return;
+            pending.Clear();
+        }
 
         try
         {
             _snapshotBuffer.Clear();
             var hasRadius = message.HasRadius;
             var center = message.Center;
-            var radiusSqr = message.Radius * message.Radius;
-            var reset = message.ForceFull;
+            var reset = pass == SnapshotPass.Full;
+            var queued = false;
 
             foreach (var entry in Server_SnapshotEntries(message.VehiclesOnly))
             {
@@ -593,32 +603,27 @@ public sealed partial class AISyncService
                 if (hasRadius)
                 {
                     var distanceSqr = (GetEntryAnchor(entry) - center).sqrMagnitude;
-                    if (distanceSqr > radiusSqr && !HasNativeArea(entry.CharacterPresetKey)) continue;
+                    var radius = Mathf.Min(message.Radius, GetClientSnapshotRange(entry.IsVehicle));
+                    if (distanceSqr > radius * radius && !HasNativeArea(entry.CharacterPresetKey)) continue;
                 }
 
-                // Queued chunks read live state at send time. Only build early for deduplication or missing metadata.
-                if (!hasRadius && !message.VehiclesOnly)
-                {
-                    var snapshot = BuildSnapshotEntry(entry);
-                    var duplicate = !snapshot.IsVehicle && HasDuplicateSnapshot(entry.Id, in snapshot);
-                    if (!message.ForceFull && duplicate)
-                        continue;
-                }
-                else if (string.IsNullOrEmpty(entry.ModelName) && entry.Controller)
-                    BuildSnapshotEntry(entry);
-
+                // Resolve metadata and compare equipment in the paced queue.
                 _snapshotBuffer.Add(entry.Id);
+                queued = true;
 
                 if (_snapshotBuffer.Count >= SnapshotChunkSize)
                 {
-                    SendSnapshotChunk(context.Sender, _snapshotBuffer, reset);
+                    SendSnapshotChunk(context.Sender, _snapshotBuffer, reset, pass);
                     reset = false;
                     _snapshotBuffer.Clear();
                 }
             }
 
             if (_snapshotBuffer.Count > 0)
-                SendSnapshotChunk(context.Sender, _snapshotBuffer, reset);
+                SendSnapshotChunk(context.Sender, _snapshotBuffer, reset, pass);
+            // A normal zero-entry chunk ends the wait for an empty radius.
+            if (!queued && !message.VehiclesOnly)
+                Server_SendSnapshotChunk(context.Sender, new List<AISnapshotEntry>(), message.ForceFull);
         }
         finally
         {
@@ -656,13 +661,17 @@ public sealed partial class AISyncService
         }
 
         if (watchers.Add(context.Sender) || message.Force)
+        {
+            ForgetSnapshot(context.Sender, entry.Id);
             CoopTool.SendRpcTo(context.Sender, new AISpawnRpc { Entry = BuildSnapshotEntry(entry) });
+        }
     }
 
     public void Server_OnPeerDisconnected(NetPeer peer)
     {
         if (!IsServer || peer == null) return;
         _serverSnapshotChunks.Remove(peer);
+        _snapshotHistory.Remove(peer);
         _nextChunkSend.Remove(peer);
         _distantStates.Remove(peer);
         _frameStates.Remove(peer);
@@ -712,8 +721,8 @@ public sealed partial class AISyncService
 
         var hasAnchor = TryGetClientAnchor(out var center);
         var radius = vehiclesOnly
-            ? VehicleReplicaKeepAliveDistance * 1.2f
-            : Mathf.Max(ActivationRadius, VehicleReplicaKeepAliveDistance) * 1.2f;
+            ? VehicleReplicaKeepAliveDistance
+            : Mathf.Max(ActivationRadius, VehicleReplicaKeepAliveDistance);
         var request = new AISnapshotRequestRpc
         {
             HasRadius = hasAnchor,
@@ -727,6 +736,8 @@ public sealed partial class AISyncService
         {
             _lastSnapshotRequestTime = Time.unscaledTime;
             _awaitingSnapshotResponse = true;
+            // A regular request includes vehicles, too.
+            _nextVehicleSnapshotRefreshTime = Time.unscaledTime + VehicleSnapshotRefreshInterval;
         }
     }
 
@@ -1656,6 +1667,7 @@ public sealed partial class AISyncService
         }
 
         _serverWatchers.Remove(entry.Id);
+        ForgetSnapshots(entry.Id);
         ForgetDistantState(entry.Id);
         _serverNextWatcherRefresh.Remove(entry.Id);
         _serverAnimatorCache.Remove(entry.Id);
@@ -1754,6 +1766,9 @@ public sealed partial class AISyncService
 
             if (watchers.Add(peer))
             {
+                // Forget even if a late queued chunk repopulated the cache
+                // while the observer was outside the activation radius.
+                ForgetSnapshot(peer, entry.Id);
                 _serverNewWatcherBuffer.Add(peer);
             }
         }
@@ -1940,6 +1955,7 @@ public sealed partial class AISyncService
         {
             var peer = _serverWatcherPruneBuffer[i];
             watchers.Remove(peer);
+            ForgetSnapshot(peer, entry.Id);
             if (peer != null && _distantStates.TryGetValue(peer, out var poses)) poses.Remove(entry.Id);
         }
 
@@ -1989,7 +2005,11 @@ public sealed partial class AISyncService
             Timestamp = Time.unscaledTimeAsDouble
         };
 
-        var signature = ComputeStateSignature(in message);
+        // Animator.normalizedTime advances even on a stationary idle loop.
+        // Keep the real clock in the packet; only omit it from idle dedup.
+        var idle = watchersAlreadyFiltered && !moving && CanReduceDistantState(entry, in message) &&
+                   !entry.Controller.searchedEnemy && !entry.Controller.aimTarget;
+        var signature = ComputeStateSignature(in message, idle);
         // Periodically refresh unchanged poses so one lost packet cannot strand an idle observer.
         signature = HashCode.Combine(signature, Mathf.FloorToInt(Time.unscaledTime / Mathf.Max(1f, IdleStateRecordInterval)));
         if (_lastStateSignatures.TryGetValue(entry.Id, out var lastState) && lastState == signature)
@@ -1998,9 +2018,8 @@ public sealed partial class AISyncService
 
         var low = MergeRepeatedUpdates;
         var reduce = low && watchersAlreadyFiltered && CanReduceDistantState(entry, in message);
-        // With multiple guests, share packet headers within a frame without skipping any updates.
-        var group = Service.playerStatuses.Count > 1;
-        var canPack = (group || low) && message.CanPack;
+        // A two-player room can have hundreds of observed actors, too.
+        var canPack = message.CanPack;
         if (!reduce && _distantStates.Count > 0) ForgetDistantState(entry.Id);
         NetDataWriter standard = null, compact = null;
         try
@@ -2015,7 +2034,7 @@ public sealed partial class AISyncService
                     if (reduce || canPack) Service.playerStatuses.TryGetValue(peer, out player);
                     if (reduce && player != null && DeferDistantState(peer, player, entry.Controller, in message, moving)) continue;
                     var packed = canPack && player?.SupportsPackedAi == true;
-                    if (packed && watchersAlreadyFiltered && group)
+                    if (packed && watchersAlreadyFiltered)
                     {
                         QueueFrameState(peer, in message);
                         sent++;
@@ -2248,9 +2267,16 @@ public sealed partial class AISyncService
                 AIPacketPacking.CompressSnapshot(writer);
             if (peer is SteamPeer steam) steam.Traffic.Snapshot(rawBytes, writer.Length);
             peer.Send(writer, descriptor.Delivery);
+            // Queueing does not mean the peer received this version. The
+            // buffered IDs are resolved again just before reliable submission.
+            RememberSnapshots(peer, buffer, reset);
             AITraffic.RecordSnapshot(peer, writer.Length);
             if (pace)
                 _nextChunkSend[peer] = Time.unscaledTime + writer.Length * _serverSnapshotChunks.Count / SnapshotBytesPerSecond;
+            else if (peer is SteamPeer { AiEpoch: not 0, AwaitingAiGate: false })
+                // Spread a large baseline over frames even on a healthy link.
+                // Health and despawn remain immediate on this ordered lane.
+                _nextChunkSend[peer] = Time.unscaledTime + writer.Length / SnapshotBytesPerSecond;
             _perfSnapshotPackets++;
         }
         finally
@@ -2272,20 +2298,28 @@ public sealed partial class AISyncService
                 service.netManager.GetReliableQueueLength(peer) < MaxReliableQueueBeforeSnapshot)
             .ToDictionary(peer => peer, _ => new List<int>(SnapshotChunkSize));
         if (buffers.Count == 0) return false;
-        var resetPending = reset ? new HashSet<NetPeer>(buffers.Keys) : new HashSet<NetPeer>();
-        var range = Mathf.Max(ActivationRadius, VehicleReplicaKeepAliveDistance) * 1.2f;
+        // A peer's initial request may already have beaten the host's first
+        // periodic broadcast. Never reset that observer again for this pass.
+        var baseline = new HashSet<NetPeer>();
+        if (reset)
+            foreach (var peer in buffers.Keys)
+                if (!_snapshotHistory.TryGetValue(peer, out var history) || !history.HasBaseline)
+                    baseline.Add(peer);
+        var resetPending = new HashSet<NetPeer>(baseline);
         var sent = false;
         foreach (var entry in Server_SnapshotEntries())
         {
             if (entry == null) continue;
 
             var snapshot = BuildSnapshotEntry(entry);
-            var duplicate = HasDuplicateSnapshot(entry.Id, in snapshot);
-            if (!reset && duplicate) continue;
+            var signature = ComputeSnapshotSignature(in snapshot);
+            var range = GetClientSnapshotRange(snapshot.IsVehicle);
 
             foreach (var pair in buffers)
             {
                 if (!IsPeerWithinRange(pair.Key, GetSnapshotAnchor(in snapshot), range) && !HasNativeArea(entry.CharacterPresetKey)) continue;
+                if (!baseline.Contains(pair.Key) && HasFreshSnapshot(pair.Key, entry.Id, out var previous) &&
+                    previous == signature) continue;
                 pair.Value.Add(entry.Id);
                 if (pair.Value.Count >= SnapshotChunkSize)
                 {
@@ -2304,7 +2338,9 @@ public sealed partial class AISyncService
             }
         }
 
-        return sent;
+        // An unchanged regular pass succeeded. Retrying it as a failed send
+        // would keep rebuilding every equipment snapshot every few seconds.
+        return sent || baseline.Count == 0;
     }
 
     private void Server_RescanActiveControllers()
@@ -2444,24 +2480,12 @@ public sealed partial class AISyncService
         return snapshot;
     }
 
-    private bool HasDuplicateSnapshot(int id, in AISnapshotEntry snapshot)
-    {
-        var signature = ComputeSnapshotSignature(in snapshot);
-        if (_lastSnapshotSignatures.TryGetValue(id, out var last) && last == signature)
-            return true;
-
-        _lastSnapshotSignatures[id] = signature;
-        return false;
-    }
-
     private static int ComputeSnapshotSignature(in AISnapshotEntry snapshot)
     {
         var hash = new HashCode();
         hash.Add(snapshot.Id);
         hash.Add(snapshot.SceneBuildIndex);
         hash.Add(snapshot.ScenePath);
-        hash.Add(snapshot.SpawnPosition);
-        hash.Add(snapshot.SpawnRotation);
         hash.Add(snapshot.ModelName);
         hash.Add(snapshot.CustomFaceJson);
         hash.Add(snapshot.CharacterPresetKey);
@@ -2480,9 +2504,18 @@ public sealed partial class AISyncService
         hash.Add(snapshot.VehicleRunSpeed);
         hash.Add(snapshot.ActiveWeaponSlot);
         hash.Add(snapshot.ActiveWeaponTypeId);
-        hash.Add(snapshot.LastKnownPosition);
-        hash.Add(snapshot.LastKnownRotation);
-        hash.Add(snapshot.LastKnownVelocity);
+        // Active poses have their own stream and heartbeat. A patrol moving
+        // does not make its face, equipment or weapon tree new. Keep the pose
+        // for dormant actors and vehicles that may not use this stream.
+        if (!snapshot.Activated || snapshot.Status != AIStatus.Active || snapshot.IsVehicle)
+        {
+            // Controller rescans also refresh these from the live transform.
+            hash.Add(snapshot.SpawnPosition);
+            hash.Add(snapshot.SpawnRotation);
+            hash.Add(snapshot.LastKnownPosition);
+            hash.Add(snapshot.LastKnownRotation);
+            hash.Add(snapshot.LastKnownVelocity);
+        }
 
         if (snapshot.EquipmentSlots != null && snapshot.EquipmentItemTypeIds != null)
         {
@@ -2526,7 +2559,7 @@ public sealed partial class AISyncService
         return hash.ToHashCode();
     }
 
-    private static int ComputeStateSignature(in AIStateUpdateRpc message)
+    private static int ComputeStateSignature(in AIStateUpdateRpc message, bool idle)
     {
         var hash = new HashCode();
         hash.Add(message.Id);
@@ -2546,7 +2579,7 @@ public sealed partial class AISyncService
         hash.Add(message.ActiveWeaponTypeId);
         hash.Add(message.VehicleType);
         hash.Add(message.StateHash);
-        hash.Add(message.NormTime);
+        if (!idle) hash.Add(message.NormTime);
         return hash.ToHashCode();
     }
 

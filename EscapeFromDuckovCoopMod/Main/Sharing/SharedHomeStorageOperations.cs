@@ -78,7 +78,7 @@ internal static class SharedHomeStorageOperations
             var position = (int)args["position"];
             if (!inventory || position < 0 || position >= inventory.Capacity) return;
             var item = inventory.GetItemAt(position);
-            if (!item || Key(item) != (string)args["expected"]) return;
+            if (!item || SharedHomeDecomposition.Reserved(item) || Key(item) != (string)args["expected"]) return;
             var details = (JObject)args["details"];
             switch ((string)details["operation"])
             {
@@ -99,7 +99,7 @@ internal static class SharedHomeStorageOperations
                     var target = (int)details["target"];
                     if (target < 0 || target >= inventory.Capacity || target == position) return;
                     var other = inventory.GetItemAt(target);
-                    if (Key(other) != (string)details["expected"]) return;
+                    if (SharedHomeDecomposition.Reserved(other) || Key(other) != (string)details["expected"]) return;
                     if ((string)details["operation"] == "merge") other?.Combine(item);
                     else
                     {

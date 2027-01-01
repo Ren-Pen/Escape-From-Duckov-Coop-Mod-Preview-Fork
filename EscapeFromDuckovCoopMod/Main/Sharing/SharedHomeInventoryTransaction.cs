@@ -12,6 +12,8 @@ internal static class SharedHomeInventoryTransaction
     private static readonly HashSet<NetPeer> PendingPeers = new();
     private static UniTaskCompletionSource<bool> _completion;
     private static string _token;
+    private static string _action;
+    private static bool PreserveSafe(string action) => action is "decompose" or "minerInstall";
     private static SharedHomePendingItems _pendingItems;
     private static SharedHomeStorageStoreAll.DepositPlan _deposit;
     private static bool _running;
@@ -23,15 +25,24 @@ internal static class SharedHomeInventoryTransaction
     internal static UniTask<bool> Request(string action, object arguments, SharedHomeStorageStoreAll.DepositPlan deposit = null)
     {
         if (Busy || !SharedHomeLoadouts.Ready || !SharedHomeSafeInventory.Ready) return UniTask.FromResult(false);
-        var profile = Convert.ToBase64String(SharedHomeLoadouts.Report());
-        _pendingItems = new SharedHomePendingItems(CharacterMainControl.Main.CharacterItem, PetProxy.PetInventory);
-        _deposit = deposit;
-        _token = Guid.NewGuid().ToString("N");
         var completion = _completion = new UniTaskCompletionSource<bool>();
-        var args = JObject.FromObject(arguments);
-        args["token"] = _token;
-        args["profile"] = profile;
-        if (!SharedHome.Request(action, args)) Complete(false);
+        try
+        {
+            _pendingItems = new SharedHomePendingItems(CharacterMainControl.Main.CharacterItem, PetProxy.PetInventory);
+            _deposit = deposit;
+            _action = action;
+            _token = Guid.NewGuid().ToString("N");
+            var args = JObject.FromObject(arguments);
+            args["token"] = _token;
+            args["profile"] = Convert.ToBase64String(SharedHomeLoadouts.Report());
+            if (!SharedHome.Request(action, args)) Complete(false);
+        }
+        catch (Exception error)
+        {
+            // A serialization error must not permanently suppress periodic loadout reports.
+            if (ReferenceEquals(_completion, completion)) Complete(false);
+            Debug.LogWarning($"[SharedHome] Could not submit {action}: {error.Message}");
+        }
         return completion.Task;
     }
 
@@ -64,6 +75,8 @@ internal static class SharedHomeInventoryTransaction
         Item character = null;
         GameObject safeObject = null;
         byte[] result = null;
+        SharedHomeDecomposition decomposition = null;
+        var installing = false;
         bool Current() => generation == _generation && SharedHome.Active && peer.ConnectionState == ConnectionState.Connected;
         try
         {
@@ -75,43 +88,78 @@ internal static class SharedHomeInventoryTransaction
             if (profileKey == null ||
                 tree?.entries == null || tree.entries.Count == 0 || tree.entries.Count > 10000) return;
             character = await ItemTreeData.InstantiateAsync(tree);
-            if (!Current() || !character) return;
-            safeObject = new GameObject("SharedTransactionSafe");
-            var safe = safeObject.AddComponent<Inventory>();
-            var safeData = profile.KeyExists(SharedHomeSafeInventory.ProfileKey)
-                ? profile.Load<InventoryData>(SharedHomeSafeInventory.ProfileKey) : new InventoryData();
-            safe.SetCapacity(Math.Max(safeData.capacity, safeData.entries.Count == 0 ? 0 : safeData.entries.Max(e => e.inventoryPosition) + 1));
-            foreach (var entry in safeData.entries)
+            if (!Current() || !character || character.GetAllChildren().Count != tree.entries.Count) return;
+            Inventory safe = null;
+            // Installing a card and dismantling an item cannot spend anything
+            // from the safe. Leave its serialized contents completely alone.
+            if (!PreserveSafe(action))
             {
-                var item = await ItemTreeData.InstantiateAsync(entry.itemTreeData);
-                if (!item || !safe.AddAt(item, entry.inventoryPosition)) throw new InvalidOperationException("Transaction safe inventory could not load");
+                safeObject = new GameObject("SharedTransactionSafe");
+                safe = safeObject.AddComponent<Inventory>();
+                var safeData = profile.KeyExists(SharedHomeSafeInventory.ProfileKey)
+                    ? profile.Load<InventoryData>(SharedHomeSafeInventory.ProfileKey) : new InventoryData();
+                safe.SetCapacity(Math.Max(safeData.capacity, safeData.entries.Count == 0 ? 0 : safeData.entries.Max(e => e.inventoryPosition) + 1));
+                foreach (var entry in safeData.entries)
+                {
+                    var item = await ItemTreeData.InstantiateAsync(entry.itemTreeData);
+                    if (!item || item.GetAllChildren().Count != entry.itemTreeData.entries.Count ||
+                        safe.GetItemAt(entry.inventoryPosition) || !safe.AddAt(item, entry.inventoryPosition))
+                    {
+                        if (item && !item.ParentObject) item.DestroyTree();
+                        throw new InvalidOperationException("Transaction safe inventory could not load");
+                    }
+                }
+                if (!Current()) return;
+                if (safeData.lockedIndexes != null) safe.lockedIndexes.AddRange(safeData.lockedIndexes);
             }
-            if (!Current()) return;
-            if (safeData.lockedIndexes != null) safe.lockedIndexes.AddRange(safeData.lockedIndexes);
-            var success = action == "costTaker"
-                ? SharedHomeCostTakers.Execute(args, character, safe, peer, Current)
-                : action == "craft"
-                ? await SharedHomeCrafting.Execute(args, character, safe, Current)
-                : action == "perkBegin"
-                    ? await SharedHomePerkUpgrade.Execute(args, character, safe, Current)
-                : action == "shopBuyPersonal"
-                    ? await SharedHomeShopPurchase.BuyPersonal(args, character, safe, peer)
-                : action == "storageStoreAll"
-                    ? SharedHomeStorageStoreAll.Execute(character)
-                    : await SharedHomeAtm.Execute(args, character, safe, Current);
+            bool success;
+            switch (action)
+            {
+                case "decompose":
+                    decomposition = new SharedHomeDecomposition();
+                    success = await decomposition.Prepare(args, character, Current);
+                    break;
+                case "minerInstall":
+                    installing = true;
+                    success = SharedHomeMiner.Install(args, character);
+                    break;
+                case "blackBuy":
+                case "blackSell":
+                    success = await SharedHomeBlackMarket.Trade(args, character, safe, action == "blackBuy");
+                    break;
+                case "costTaker": success = SharedHomeCostTakers.Execute(args, character, safe, peer, Current); break;
+                case "craft": success = await SharedHomeCrafting.Execute(args, character, safe, Current); break;
+                case "perkBegin": success = await SharedHomePerkUpgrade.Execute(args, character, safe, Current); break;
+                case "shopBuyPersonal": success = await SharedHomeShopPurchase.BuyPersonal(args, character, safe, peer); break;
+                case "storageStoreAll": success = SharedHomeStorageStoreAll.Execute(character); break;
+                case "atm": success = await SharedHomeAtm.Execute(args, character, safe, Current); break;
+                default: return;
+            }
             if (!success || generation != _generation || !SharedHome.Active) return;
-            profile.Save("character", ItemTreeData.FromItem(character));
-            profile.Save(SharedHomeSafeInventory.ProfileKey, InventoryData.FromInventory(safe));
-            result = profile.LoadRawBytes();
-            if (Current()) SharedHomeLoadouts.Receive(peer, 6, result);
-            else if (SharedHomeCharacterContext.IsTemporary(context)) SharedHomeTemporaryLoadouts.Save(profileKey, result);
-            else SavesSystem.Save(profileKey, result);
+            var updated = ItemTreeData.FromItem(character);
+            if (decomposition != null && updated.entries.Count > 10000) return;
+            profile.Save("character", updated);
+            if (safe) profile.Save(SharedHomeSafeInventory.ProfileKey, InventoryData.FromInventory(safe));
+            var bytes = profile.LoadRawBytes();
+            if (decomposition != null && (!Current() || !SharedHomeTransfer.FitsReceipt(token, bytes) ||
+                !decomposition.TakeSource())) return;
+            if (Current())
+            {
+                if (!SharedHomeLoadouts.TryApplyReport(peer, bytes)) return;
+            }
+            else if (SharedHomeCharacterContext.IsTemporary(context)) SharedHomeTemporaryLoadouts.Save(profileKey, bytes);
+            else SavesSystem.Save(profileKey, bytes);
+            result = bytes;
             SharedHome.MarkDirty();
-            (AccessTools.Field(typeof(ItemUtilities), "OnPlayerItemOperation").GetValue(null) as Action)?.Invoke();
         }
         catch (Exception error) { Debug.LogError($"[SharedHome] {action} transaction failed: {error}"); }
         finally
         {
+            if (installing) SharedHomeMiner.FinishInstall(result != null);
+            decomposition?.Finish(result != null);
+            if (result != null) NotifyItems();
+            if (action is "decompose" or "minerInstall" or "blackBuy" or "blackSell" or "craft")
+                CoopSessionLog.Write("HomeTransaction", $"host action={action} committed={result != null}");
             if (character) character.DestroyTree();
             if (safeObject) { safeObject.GetComponent<Inventory>().DestroyAllContent(); Object.Destroy(safeObject); }
             if (action == "costTaker" && result == null) SharedHomeCostTakers.CancelPending(args, peer);
@@ -123,6 +171,14 @@ internal static class SharedHomeInventoryTransaction
                 SharedHome.SendPrivate(12, writer.CopyData(), peer);
             }
         }
+    }
+
+    private static void NotifyItems()
+    {
+        // A UI subscriber must not turn a committed inventory change into a disconnect.
+        SharedHomeViews.Invalidate();
+        try { (AccessTools.Field(typeof(ItemUtilities), "OnPlayerItemOperation").GetValue(null) as Action)?.Invoke(); }
+        catch (Exception error) { Debug.LogWarning($"[SharedHome] Item display update failed: {error}"); }
     }
 
     internal static T WithInventories<T>(Item character, Inventory safe, Func<T> action)
@@ -138,7 +194,8 @@ internal static class SharedHomeInventoryTransaction
     {
         items = null;
         if (_costInventories == null) return false;
-        items = _costInventories.Where(inv => inv).SelectMany(inv => inv.FindAll(predicate)).ToList();
+        items = _costInventories.Where(inv => inv).SelectMany(inv => inv.FindAll(predicate))
+            .Where(item => !SharedHomeDecomposition.Reserved(item)).ToList();
         return true;
     }
 
@@ -173,12 +230,12 @@ internal static class SharedHomeInventoryTransaction
                 if (_deposit != null) CoopSessionLog.Write("StoreAll", "guest full reconciliation");
                 var heldSlot = main.CurrentHoldItemAgent?.Item?.PluggedIntoSlot?.Key;
                 await SharedHomeEquipment.LoadInto(result, main.CharacterItem, Current, _pendingItems);
-                if (!Current()) return;
+                if (!Current()) { accepted = false; return; }
                 if (heldSlot != null) main.ChangeHoldItem(main.CharacterItem.Slots.GetSlot(heldSlot)?.Content);
-                await SharedHomeSafeInventory.Restore(profile, Current, _pendingItems);
-                if (!Current()) return;
+                if (!PreserveSafe(_action)) await SharedHomeSafeInventory.Restore(profile, Current, _pendingItems);
+                if (!Current()) { accepted = false; return; }
             }
-            (AccessTools.Field(typeof(ItemUtilities), "OnPlayerItemOperation").GetValue(null) as Action)?.Invoke();
+            NotifyItems();
         }
         catch (Exception error)
         {
@@ -190,6 +247,8 @@ internal static class SharedHomeInventoryTransaction
         {
             if (generation == _generation && _token == token)
             {
+                if (_action is "decompose" or "minerInstall" or "blackBuy" or "blackSell" or "craft")
+                    CoopSessionLog.Write("HomeTransaction", $"guest action={_action} applied={accepted}");
                 Complete(accepted);
                 if (accepted) SharedHomeLoadouts.Flush();
             }
@@ -203,6 +262,7 @@ internal static class SharedHomeInventoryTransaction
         _token = null;
         _pendingItems = null;
         _deposit = null;
+        _action = null;
         completion?.TrySetResult(result);
     }
 

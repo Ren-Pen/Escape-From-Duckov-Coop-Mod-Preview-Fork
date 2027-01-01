@@ -423,7 +423,7 @@ public class NetService : MonoBehaviour, ICoopNetworkListener, IModNetworkServic
                 return;
             }
 
-            request.Accept();
+            LiteNetTransport.Accept(request);
         }
         else
         {
@@ -538,19 +538,32 @@ public class NetService : MonoBehaviour, ICoopNetworkListener, IModNetworkServic
     // Only set on actual process exit. Leaving a room and reconnecting still
     // require the complete personal scene restore.
     internal static bool QuittingSharedGuest { get; private set; }
+    private bool _applicationQuitting;
 
-    private void OnApplicationQuit()
+    private void OnApplicationQuit() => ShutdownForExit();
+
+    internal void ShutdownForExit()
     {
-        if (!networkStarted) return;
-        if (IsServer || !SharedHome.Enabled)
+        if (_applicationQuitting) return;
+        _applicationQuitting = true;
+        if (!networkStarted && netManager == null) return;
+        QuittingSharedGuest = networkStarted && !IsServer && SharedHome.Enabled;
+        // SteamManager can shut the native API down before the mod's OnDestroy.
+        // SharedHome.Reset flushes the final loadout while the overlay still
+        // blocks personal-save writes. Keep teardown in this callback as well.
+        var steam = netManager as SteamSocketsTransport;
+        try
         {
+            if (QuittingSharedGuest) steam?.FlushQuitMetrics();
             StopNetwork();
-            return;
+            CoopSessionLog.Write("Connection", "Network teardown completed in quit callback");
         }
-        QuittingSharedGuest = true;
-        // Shared guests finish teardown in OnDestroy, after scene objects may
-        // already be gone. Save the last partial interval while it is available.
-        if (netManager is SteamSocketsTransport steam) steam.FlushQuitMetrics();
+        finally
+        {
+            // Even a failing scene cleanup must not leave native sockets for
+            // a later OnDestroy after SteamAPI_Shutdown.
+            if (steam?.IsRunning == true) steam.Stop(finishGuestReports: QuittingSharedGuest);
+        }
     }
 
     public void StopNetwork(bool leaveSteamLobby = true) => StopNetworkCore(leaveSteamLobby, false);
@@ -559,10 +572,12 @@ public class NetService : MonoBehaviour, ICoopNetworkListener, IModNetworkServic
 
     private void StopNetworkCore(bool leaveSteamLobby, bool intentional)
     {
+        if (_applicationQuitting && !networkStarted && netManager == null) return;
         SleepSync.Reset();
         if (networkStarted) CoopSessionLog.Write("Connection", $"Stopping role={(IsServer ? "host" : "client")}");
         using var stopping = ConnectionRecovery.Stopping();
-        var returnToMenu = !QuittingSharedGuest && SharedHome.Guest;
+        var sharedGuest = SharedHome.Guest;
+        var returnToMenu = !QuittingSharedGuest && sharedGuest;
         var disconnectedNetwork = netManager;
         LateJoinScene.Reset();
         SpectatorTravel.Reset();
@@ -585,7 +600,9 @@ public class NetService : MonoBehaviour, ICoopNetworkListener, IModNetworkServic
         if (netManager != null && netManager.IsRunning)
         {
             netManager.ClosingRoom = intentional && IsServer;
-            netManager.Stop();
+            if (sharedGuest && (intentional || QuittingSharedGuest) && netManager is SteamSocketsTransport steam)
+                steam.Stop(finishGuestReports: true);
+            else netManager.Stop();
             Debug.Log(CoopLocalization.Get("net.networkStopped"));
         }
 

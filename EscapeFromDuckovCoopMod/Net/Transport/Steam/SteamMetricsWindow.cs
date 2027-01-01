@@ -26,11 +26,10 @@ internal sealed class SteamMetricsWindow
     {
         var samples = 0;
         var pingCount = 0;
-        var queueCount = 0;
-        var queueGe20 = 0;
+        var lanesActive = false;
         var peakReliable = 0;
         var peakAppAge = 0d;
-        double pingSum = 0, queueSum = 0, deltaSum = 0;
+        double pingSum = 0, deltaSum = 0;
         int previousPing = -1, deltaCount = 0;
 
         // Retain actual time semantics even when long frames interrupt polling.
@@ -52,26 +51,48 @@ internal sealed class SteamMetricsWindow
             }
             previousPing = s.PingMs;
 
-            var queueMs = s.NativeQueueMs;
-            if (queueMs >= 0)
-            {
-                _queue[queueCount++] = queueMs;
-                queueSum += queueMs;
-                if (queueMs >= 20) queueGe20++;
-            }
+            lanesActive = s.LanesActive;
             peakReliable = Math.Max(peakReliable, s.PendingReliableBytes);
             peakAppAge = Math.Max(peakAppAge, s.AppQueueAgeMs);
         }
 
         if (samples == 0) return $"windowSec={WindowSeconds} samples=0";
         Array.Sort(_ping, 0, pingCount);
-        Array.Sort(_queue, 0, queueCount);
+        // Use the latest mode. Do not mix pre-negotiation queue times into
+        // lane statistics or discard the ping history when lanes activate.
+        var queues = lanesActive
+            ? "lanes=4 " + QueueStats(now, "combatQueue", SteamLanes.Combat) + " " +
+              QueueStats(now, "motionQueue", SteamLanes.Motion) + " " +
+              QueueStats(now, "eventsQueue", SteamLanes.Events) + " " +
+              QueueStats(now, "stateQueue", SteamLanes.State)
+            : QueueStats(now, "queue");
         return $"windowSec={WindowSeconds} samples={samples} pingSamples={pingCount} " +
                $"pingAvgMs={Mean(pingSum, pingCount)} pingP95Ms={P95(_ping, pingCount)} " +
                $"pingMaxMs={Max(_ping, pingCount)} pingMeanAbsDeltaMs={Mean(deltaSum, deltaCount)} " +
-               $"queueSamples={queueCount} queueAvgMs={Mean(queueSum, queueCount)} " +
-               $"queueP95Ms={P95(_queue, queueCount)} queueMaxMs={Max(_queue, queueCount)} " +
-               $"queueGe20ms={queueGe20} peakPendingReliableB={peakReliable} peakAppAgeMs={Ms(peakAppAge)}";
+               $"{queues} peakPendingReliableB={peakReliable} peakAppAgeMs={Ms(peakAppAge)}";
+    }
+
+    // Reuse the same percentile buffer for every lane. Queue statistics
+    // do not depend on sample order, so the ring can be read linearly.
+    private string QueueStats(double now, string key, ushort? lane = null)
+    {
+        var count = 0;
+        var ge20 = 0;
+        var sum = 0d;
+        for (var i = 0; i < _count; i++)
+        {
+            ref readonly var s = ref _samples[i];
+            if (s.SampleTime < now - WindowSeconds || s.SampleTime > now || s.LanesActive != lane.HasValue)
+                continue;
+            var ms = lane.HasValue ? s.LaneQueueMs(lane.Value) : s.NativeQueueMs;
+            if (ms < 0) continue;
+            _queue[count++] = ms;
+            sum += ms;
+            if (ms >= 20) ge20++;
+        }
+        Array.Sort(_queue, 0, count);
+        return $"{key}Samples={count} {key}AvgMs={Mean(sum, count)} " +
+               $"{key}P95Ms={P95(_queue, count)} {key}MaxMs={Max(_queue, count)} {key}Ge20ms={ge20}";
     }
 
     private static string Ms(double value) => value.ToString("F2", CultureInfo.InvariantCulture);

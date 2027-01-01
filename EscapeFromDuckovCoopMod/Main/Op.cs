@@ -85,6 +85,8 @@ public enum Op : byte
     CHAT_SEND = 185,
     CHAT_MESSAGE = 186,
     SQUAD_PING = 166,
+    CUSTOM_MAP_EVENT = 167,
+    PACKED_FRAME = 168, // Reserved for the negotiated transport envelope, never an RPC.
     VEHICLE_TRANSFORM_SYNC = 187,
     VEHICLE_CONTROL_REQUEST = 188,
     VEHICLE_CONTROL_DECISION = 189,

@@ -308,9 +308,27 @@
         <EmbeddedResource Include="Assets\NewYear3.png" LogicalName="EscapeFromDuckovCoopMod.Assets.NewYear3.png" />
     </ItemGroup>
 
+    <!-- The helper runs after Unity exits, so it cannot depend on the game or the SDK. -->
+    <PropertyGroup>
+        <UpdaterFramework>$(SystemRoot)\Microsoft.NET\Framework\v4.0.30319</UpdaterFramework>
+        <UpdaterExe>$(BaseIntermediateOutputPath)$(Configuration)\$(TargetFramework)\DuckovCoop.Update.exe</UpdaterExe>
+    </PropertyGroup>
+    <ItemGroup>
+        <Compile Include="..\Updater\UpdatePackage.cs" Link="Updater\UpdatePackage.cs" />
+        <EmbeddedResource Include="$(UpdaterExe)" LogicalName="DuckovCoop.Update.exe" Condition="'$(OS)' == 'Windows_NT'" />
+    </ItemGroup>
+    <Target Name="BuildUpdateHelper" BeforeTargets="PrepareResources" Condition="'$(OS)' == 'Windows_NT'"
+            Inputs="..\Updater\Program.cs;..\Updater\UpdatePackage.cs;$(MSBuildProjectFullPath)" Outputs="$(UpdaterExe)">
+        <MakeDir Directories="$(IntermediateOutputPath)" />
+        <Csc Sources="..\Updater\Program.cs;..\Updater\UpdatePackage.cs"
+             References="$(UpdaterFramework)\mscorlib.dll;$(UpdaterFramework)\System.dll;$(UpdaterFramework)\System.Core.dll;$(UpdaterFramework)\System.IO.Compression.dll"
+             NoStandardLib="true" NoConfig="true" Platform="x64" LangVersion="latest" TargetType="winexe"
+             Deterministic="true" Optimize="true" OutputAssembly="$(UpdaterExe)" />
+    </Target>
+
     <Target Name="CopyToModsFolder" AfterTargets="Build">
         <PropertyGroup>
-            <_ModFolder>$(DUCKOV_MODS_DIRECTORY)\联机Mod1</_ModFolder>
+            <_ModFolder>$(DuckovCoopModFolder)</_ModFolder>
         </PropertyGroup>
 
         <!-- 复制DLL -->

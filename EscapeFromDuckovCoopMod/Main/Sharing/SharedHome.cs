@@ -4,7 +4,7 @@ using Newtonsoft.Json.Linq;
 
 namespace EscapeFromDuckovCoopMod;
 
-public static class SharedHome
+public static partial class SharedHome
 {
     private static string _session;
     private static long _revision;
@@ -32,6 +32,7 @@ public static class SharedHome
         if (_initialized) return;
         _initialized = true;
         SharedHomeProgress.Init();
+        SharedHomeViews.Init();
         SharedHomeQuests.Init();
         SharedHomeBuildings.Init();
         SharedHomeWorld.Init();
@@ -87,12 +88,14 @@ public static class SharedHome
     }
     public static void Reset()
     {
+        FinishReports(force: true);
         var host = Active && NetService.Instance.IsServer;
         _pendingState = null;
         SharedHomeTransfer.Reset();
         SharedHomeCharacterCreation.Reset();
         SharedHomeLoadouts.Reset();
         SharedHomeInventoryTransaction.Reset();
+        SharedHomeViews.Reset();
         SharedHomeCostTakers.Reset();
         SharedHomePerkClock.Reset();
         _remoteEnabled = false;
@@ -128,11 +131,14 @@ public static class SharedHome
     }
     public static void Tick()
     {
+        // A scene transition must not strand a completed report.
+        FinishReports(force: SceneLoader.IsSceneLoading);
         SharedHomeCompatibility.Tick();
         if (Guest && _pendingState != null && SharedHomeEntry.AtMainMenu)
             Apply(() => SharedHomeSave.Apply(_pendingState, false));
         SharedHomeEntry.Tick();
         if (!Active || SceneLoader.IsSceneLoading || !LevelManager.LevelInited) return;
+        SharedHomeSave.LogDeltaSizes();
         if (Guest && _pendingState != null && !Reloading && !SharedHomeLoadouts.Restoring)
         {
             if (!SharedHomeSave.OverlayActive)
@@ -148,6 +154,7 @@ public static class SharedHome
         }
         SharedHomeLoadouts.Tick();
         SharedHomeStorage.Ensure();
+        SharedHomeViews.Tick();
         if (!NetService.Instance.IsServer || Time.unscaledTime < _nextUpdate) return;
         _nextUpdate = Time.unscaledTime + .25f;
         // Publishing a delta must not clear the pending disk write.
@@ -190,22 +197,26 @@ public static class SharedHome
         if (!Guest || Applying || string.IsNullOrEmpty(_session) ||
             NetService.Instance.connectedPeer?.ConnectionState != ConnectionState.Connected) return false;
         if (action != "storageTaken" && action != "beaconUnlock" && (!SharedHomeLoadouts.Ready || SharedHomeCharacterCreation.Joining)) return false;
+        if (NetService.Instance.connectedPeer is SteamPeer peer)
+        {
+            peer.FlushState();
+            if (peer.Closed) return false;
+        }
         var data = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(new { action, arguments }));
         var message = new SharedHomeRpc { Kind = 2, Session = _session, Revision = ++_requestSerial, Data = data };
         SharedHomeTransfer.Send(message);
         return true;
     }
-    internal static void SendPrivate(byte kind, byte[] data, NetPeer target = null)
+    internal static void SendPrivate(byte kind, byte[] data, NetPeer target = null, bool periodic = false)
     {
         var message = new SharedHomeRpc { Kind = kind, Session = _session, Data = data };
+        // Kind 7 is the compatibility manifest. Legacy hosts ignore its Revision.
+        if (kind == 7 && target == null && NetService.Instance.connectedPeer is SteamPeer)
+            message.Revision = SharedLoadoutPacking.LargeRevision;
         if (kind == 6 && data != null && target == null && Guest && NetService.Instance.connectedPeer is SteamPeer peer)
         {
-            if (SharedHomeCompatibility.CanPackLoadout(peer) && SharedLoadoutPacking.TryPack(data, out var packed))
-            {
-                message.Revision = SharedLoadoutPacking.Revision;
-                message.Data = packed;
-            }
-            peer.Traffic.Loadout(data.Length, message.Data.Length);
+            SendReport(peer, message, periodic);
+            return;
         }
         SharedHomeTransfer.Send(message, target);
     }
@@ -216,11 +227,30 @@ public static class SharedHome
     }
     public static void Handle(RpcContext context, SharedHomeRpc message)
     {
+        // A report and its chunks are contiguous on the ordered state lane.
+        // Never acknowledge a withdrawal across a missing or invalid fragment.
+        var source = context.IsServer && message.Session == _session ? context.Sender as SteamPeer : null;
         if (message.Kind == SharedHomeTransfer.ChunkKind)
         {
-            if (message.Session != _session || !SharedHomeTransfer.Receive(context.Sender, message, out message)) return;
+            if (message.Session != _session) return;
+            try
+            {
+                if (!SharedHomeTransfer.Receive(context.Sender, message, out message)) return;
+            }
+            catch (Exception) when (source != null && SharedHomeCompatibility.Allows(source))
+            {
+                RejectReport(source, "invalid shared transfer");
+                return;
+            }
         }
-        if (Enabled && message.Session == _session && SharedHomeCompatibility.Receive(context.Sender, message.Kind, message.Data)) return;
+        else if (message.Session == _session && SharedHomeTransfer.HasPartial(context.Sender))
+        {
+            // A new transaction must not bypass a partially received state,
+            // including the host's reply to an inventory operation.
+            throw new InvalidOperationException("Incomplete shared transfer");
+        }
+        if (Enabled && message.Session == _session &&
+            SharedHomeCompatibility.Receive(context.Sender, message.Kind, message.Data, message.Revision)) return;
         if (context.IsServer && !SharedHomeCompatibility.Allows(context.Sender)) return;
         if (Active && message.Session == _session && (message.Kind >= 4 && message.Kind <= 6 || message.Kind == 11))
         {
@@ -228,16 +258,12 @@ public static class SharedHome
             if (message.Kind == 6)
             {
                 if (!context.IsServer) return;
-                if (message.Revision != 0)
+                if (context.Sender is SteamPeer peer)
                 {
-                    if (context.Sender is not SteamPeer || message.Revision != SharedLoadoutPacking.Revision ||
-                        !SharedLoadoutPacking.TryUnpack(message.Data, out var raw))
-                    {
-                        CoopSessionLog.Write("SharedSave", "Rejected invalid packed loadout");
-                        return;
-                    }
-                    message.Data = raw;
+                    ReceiveReport(peer, message);
+                    return;
                 }
+                if (message.Revision != 0) return;
             }
             SharedHomeLoadouts.Receive(context.Sender, message.Kind, message.Data);
             return;
@@ -283,7 +309,8 @@ public static class SharedHome
             return;
         }
         if (!Guest || message.Kind != 1 || message.Session != _session || message.Revision <= _revision) return;
-        _revision = message.Revision;
+        // Only advance after the delta joins the pending sequence successfully.
         _pendingState = SharedHomeSave.Combine(_pendingState, message.Data);
+        _revision = message.Revision;
     }
 }

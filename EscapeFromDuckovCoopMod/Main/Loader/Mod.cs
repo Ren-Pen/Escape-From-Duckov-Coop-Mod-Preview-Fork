@@ -411,7 +411,7 @@ public class ModBehaviourF : MonoBehaviour
 
     private void OnDestroy()
     {
-        NetService.Instance.StopNetwork();
+        if (NetService.Instance) NetService.Instance.StopNetwork();
     }
 
     private void LevelManager_OnAfterLevelInitialized()

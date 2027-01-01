@@ -22,10 +22,14 @@
 
 1. 在创意工坊订阅并启用 [HarmonyLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3589088839) 和 [LiteNetLib](https://steamcommunity.com/sharedfiles/filedetails/?id=3591339491)。如果装过原版联机 Mod，请停用它，保留这两个前置。
 2. 从 [GitHub](https://github.com/Ren-Pen/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases/latest) 或 [Gitee](https://gitee.com/xiaozhengyu/Escape-From-Duckov-Coop-Mod-Preview-Fork/releases) 下载文件名以 `EscapeFromDuckovCoopMod-` 开头的 ZIP。退出游戏，在 Steam 库里右键《逃离鸭科夫》，点「管理 → 浏览本地文件」。
-3. 把压缩包里的 `联机Mod1` 文件夹整个放进 `Duckov_Data\Mods`。没有 `Mods` 就新建一个。装好后应该能直接找到 `Duckov_Data\Mods\联机Mod1\info.ini`。
+3. 把压缩包里的 `DuckovCoopUnofficial` 文件夹整个放进 `Duckov_Data\Mods`。没有 `Mods` 就新建一个。装好后应能找到 `Duckov_Data\Mods\DuckovCoopUnofficial\info.ini`。如果装过旧版，先按下方说明处理旧目录。
 4. 进游戏启用修改版，和队友核对右上角的联机 Mod 版本号。**主机和客机都装同一版**，共享模式还会检查双方启用的模组和 DLL。
 
-从旧版升级时，先备份存档，把旧的 `联机Mod1` 移到 `Mods` 外面。装好新版后可以把原来的 `Config` 复制回来。
+Windows 本地安装版默认在主菜单检查更新。发现新版后，按 `=`，点「下载更新」。下载完成后，断开联机，回到主菜单点「安装并重启」。更新会保留原来的 `Config`。
+
+在「联机设置 → 更新」里可以分别开关自动检查和自动下载。**自动下载默认关闭**。下载源默认为 Gitee，也可以切换到 GitHub。
+
+**从旧版手动升级**时，先备份存档，退出游戏，将旧的 `联机Mod1` 移到 `Mods` 外面。装好新版后把原来的 `Config` 复制到 `DuckovCoopUnofficial` 下。`Mods` 里只留一份联机 Mod。
 
 玩独立合作，大家先各自完成教程、读档进地堡，再建房或加入。共享合作可以直接从主菜单进。
 
@@ -54,7 +58,7 @@ $env:DUCKOV_GAME_DIRECTORY = 'C:\Steam\steamapps\common\Escape from Duckov'
 dotnet build EscapeFromDuckovCoopMod.sln -c Release -m:1 "-p:DUCKOV_MODS_DIRECTORY=$PWD\build\Mods"
 ```
 
-编译结果在 `build\Mods\联机Mod1`。把 `packaging/info.ini` 和两份许可证放进去，再把 `EscapeFromDuckovCoopMod/Assets/*.png` 复制到里面的 `Assets` 目录。
+编译结果在 `build\Mods\DuckovCoopUnofficial`。把 `packaging/info.ini` 和两份许可证放进去，再把 `EscapeFromDuckovCoopMod/Assets/*.png` 复制到里面的 `Assets` 目录。
 
 </details>
 

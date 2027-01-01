@@ -8,6 +8,10 @@ internal static class CoopSessionSave
     internal static bool OwnsSave => !SharedHome.Guest && !SharedHomeSave.OverlayActive && !SharedHome.Reloading &&
         !SharedHomeLoadouts.Restoring && !SharedHomeDisplays.Loading && !SavesSystem.IsSaving;
 
+    internal static bool OfflineAtMenu => SharedHomeEntry.MainMenuSceneActive && OwnsSave &&
+        !ConnectionRecovery.Pending && NetService.Instance?.networkStarted != true && NetService.Instance?.isConnecting != true &&
+        SteamLobbyManager.Instance?.IsInLobby != true && SteamLobbyManager.Instance?.IsLobbyRequestPending != true;
+
     internal static bool StorageReady => !PlayerStorage.Instance ||
         PlayerStorage.Instance.HasInitialized() && !PlayerStorage.Loading && !PlayerStorage.TakingItem && PlayerStorage.Inventory &&
         !PlayerStorage.Inventory.Loading && !SharedHomeStorage.Sorting;

@@ -239,10 +239,13 @@ internal static class SharedHomeReturnBuildingPatch
 [HarmonyPatch(typeof(BlackMarket), nameof(BlackMarket.PayAndRegenerate))]
 internal static class SharedHomeBlackMarketRefreshPatch
 {
-    private static bool Prefix()
+    private static bool Prefix(BlackMarket __instance)
     {
-        if (!SharedHome.Guest || SharedHome.Applying) return true;
-        SharedHome.Request("blackRefresh", new { });
+        if (!SharedHome.Active) return true;
+        if (SharedHomeBlackMarket.Busy || SharedHome.Applying) return false;
+        if (!SharedHome.Guest) return true;
+        if (__instance.RefreshChance > 0 && !SharedHomeInventoryTransaction.Busy)
+            SharedHome.Request("blackRefresh", new { chance = __instance.RefreshChance });
         return false;
     }
     private static void Postfix() => SharedHome.MarkDirty();
@@ -257,24 +260,24 @@ internal static class SharedHomeBlackMarketTimerPatch
 [HarmonyPatch(typeof(BlackMarket), nameof(BlackMarket.Buy))]
 internal static class SharedHomeBlackMarketBuyPatch
 {
-    private static bool Prefix(BlackMarket __instance, BlackMarket.DemandSupplyEntry entry, ref UniTask<bool> __result)
+    private static bool Prefix(BlackMarket __instance, BlackMarket.DemandSupplyEntry entry, ref UniTask<bool> __result, out bool __state) =>
+        SharedHomeBlackMarket.Begin(__instance, entry, true, ref __result, out __state);
+
+    private static void Postfix(BlackMarket __instance, bool __state, ref UniTask<bool> __result)
     {
-        if (!SharedHome.Guest || SharedHome.Applying) return true;
-        SharedHome.Request("blackBuy", new { index = __instance.Supplies.IndexOf(entry), type = entry.ItemID, price = entry.TotalPrice });
-        __result = UniTask.FromResult(true);
-        return false;
+        if (__state) __result = SharedHomeBlackMarket.Finish(__instance, __result);
     }
 }
 
 [HarmonyPatch(typeof(BlackMarket), nameof(BlackMarket.Sell))]
 internal static class SharedHomeBlackMarketSellPatch
 {
-    private static bool Prefix(BlackMarket __instance, BlackMarket.DemandSupplyEntry entry, ref UniTask<bool> __result)
+    private static bool Prefix(BlackMarket __instance, BlackMarket.DemandSupplyEntry entry, ref UniTask<bool> __result, out bool __state) =>
+        SharedHomeBlackMarket.Begin(__instance, entry, false, ref __result, out __state);
+
+    private static void Postfix(BlackMarket __instance, bool __state, ref UniTask<bool> __result)
     {
-        if (!SharedHome.Guest || SharedHome.Applying) return true;
-        SharedHome.Request("blackSell", new { index = __instance.Demands.IndexOf(entry), type = entry.ItemID, price = entry.TotalPrice });
-        __result = UniTask.FromResult(true);
-        return false;
+        if (__state) __result = SharedHomeBlackMarket.Finish(__instance, __result);
     }
 }
 

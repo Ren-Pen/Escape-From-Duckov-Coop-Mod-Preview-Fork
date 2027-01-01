@@ -23,8 +23,15 @@ public class ModBehaviour : Duckov.Modding.ModBehaviour
     public Harmony Harmony;
     private float _nextCompatibilityCheck;
 
+    protected override void OnAfterSetup()
+    {
+        base.OnAfterSetup();
+        ModUpdater.Initialize(info);
+    }
+
     private void Update()
     {
+        ModUpdater.Tick();
         // Workshop assemblies can finish loading after the co-op mod.
         if (Time.unscaledTime >= _nextCompatibilityCheck)
         {
@@ -35,8 +42,16 @@ public class ModBehaviour : Duckov.Modding.ModBehaviour
             if (ModManager.IsModActive(new ModInfo { name = "BossLiveMapMod" }, out var map) &&
                 map && map.isActiveAndEnabled)
                 PlayerMapCompatibility.TryInstall(map.GetType().Assembly);
+            if (ModManager.IsModActive(new ModInfo { name = "DuckovCustomMap" }, out var customMap) &&
+                customMap && customMap.isActiveAndEnabled)
+                CustomMapCompatibility.TryInstall(customMap.GetType().Assembly);
+            if (ModManager.IsModActive(new ModInfo { name = "BetterFire" }, out var betterFire) &&
+                betterFire && betterFire.isActiveAndEnabled)
+                BetterFireCompatibility.TryInstall(betterFire.GetType().Assembly);
+            else BetterFireCompatibility.Uninstall();
         }
         EnemyMapSync.Tick();
+        CustomMapCompatibility.Tick();
     }
 
     private void LateUpdate()
@@ -47,10 +62,13 @@ public class ModBehaviour : Duckov.Modding.ModBehaviour
 
     private void OnDisable()
     {
+        ModUpdater.Stop();
         SleepSync.Reset();
         SquadPings.Reset();
         KillFeedCompatibility.Uninstall();
         PlayerMapCompatibility.Uninstall();
+        CustomMapCompatibility.Uninstall();
+        BetterFireCompatibility.Uninstall();
         EnemyMapSync.Reset();
     }
 

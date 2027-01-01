@@ -1181,6 +1181,98 @@
       "value": "Das Design ändert die Chatfarben nicht. Wähle die Netzwerkdaten neben der Versionsnummer oben rechts."
     },
     {
+      "key": "ui.settings.nav.updates",
+      "value": "Updates"
+    },
+    {
+      "key": "ui.settings.updates.title",
+      "value": "Updates für die Koop-Mod"
+    },
+    {
+      "key": "ui.settings.updates.hint",
+      "value": "Standardmäßig wird nur nach Updates gesucht. Trenne nach dem Download die Verbindung, kehre ins Hauptmenü zurück und wähle „Installieren und neu starten“. Diese Einstellungen gelten nur für diesen PC."
+    },
+    {
+      "key": "ui.settings.updates.version",
+      "value": "Aktuelle Version"
+    },
+    {
+      "key": "ui.settings.updates.check",
+      "value": "Jetzt prüfen"
+    },
+    {
+      "key": "ui.settings.updates.status",
+      "value": "Update-Status"
+    },
+    {
+      "key": "ui.settings.updates.auto",
+      "value": "Beim Start nach Updates suchen"
+    },
+    {
+      "key": "ui.settings.updates.autoDownload",
+      "value": "Neue Versionen automatisch herunterladen"
+    },
+    {
+      "key": "ui.settings.updates.source",
+      "value": "Downloadquelle"
+    },
+    {
+      "key": "update.idle",
+      "value": "Update-Prüfung ausstehend"
+    },
+    {
+      "key": "update.checking",
+      "value": "Suche nach Updates…"
+    },
+    {
+      "key": "update.current",
+      "value": "Die Mod ist aktuell"
+    },
+    {
+      "key": "update.available",
+      "value": "Neue Version {0} verfügbar"
+    },
+    {
+      "key": "update.download",
+      "value": "Update herunterladen"
+    },
+    {
+      "key": "update.downloading",
+      "value": "Download von {0} · {1}%"
+    },
+    {
+      "key": "update.verifying",
+      "value": "Prüfe {0}…"
+    },
+    {
+      "key": "update.ready",
+      "value": "{0} ist bereit"
+    },
+    {
+      "key": "update.away",
+      "value": "{0} ist bereit. Zur Installation Verbindung trennen und ins Hauptmenü wechseln."
+    },
+    {
+      "key": "update.restarting",
+      "value": "Neustart wird vorbereitet…"
+    },
+    {
+      "key": "update.failed",
+      "value": "Update fehlgeschlagen. Erneut versuchen oder Downloadquelle wechseln."
+    },
+    {
+      "key": "update.invalid",
+      "value": "Prüfung fehlgeschlagen. Die aktuelle Version wurde beibehalten."
+    },
+    {
+      "key": "update.unsupported",
+      "value": "Updates sind nur für lokal installierte Mods unter Windows verfügbar."
+    },
+    {
+      "key": "update.restart",
+      "value": "Installieren und neu starten"
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "Netzwerk"
     },

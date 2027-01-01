@@ -50,6 +50,21 @@ function syncReadme() {
   console.log('README commit:', docs);
 }
 
+// Opt in per release with a "Gitee-Master-From: <full SHA>" commit trailer.
+// Ordinary releases and backfills leave the branch alone. Never force-push.
+function syncReleaseBranch(sha) {
+  const from = git('show', '-s', '--format=%(trailers:key=Gitee-Master-From,valueonly)', sha);
+  if (!from || sha !== git('rev-parse', 'HEAD')) return;
+  const branch = 'refs/heads/master';
+  const current = remoteRef(branch);
+  if (current === sha) return;
+  check(/^[0-9a-f]{40}$/.test(from) && current === from, 'Unexpected Gitee master. Nothing overwritten.');
+  git('merge-base', '--is-ancestor', from, sha);
+  push(sha + ':' + branch);
+  if (!dryRun) check(remoteRef(branch) === sha, 'Gitee master did not advance');
+  console.log('Gitee master:', sha);
+}
+
 // Public reads need no Gitee credential. Never follow a redirect with a secret in the body.
 async function gitee(path, method = 'GET', fields) {
   let body;
@@ -98,8 +113,11 @@ async function main() {
   check(!existingTag || existingTag === sha, 'Gitee tag points to another commit. Nothing overwritten.');
   let mirror = await gitee('/tags/' + tag);
   check(!mirror || (existingTag && mirror.tag_name === tag && mirror.id), 'Unexpected Gitee release');
+  // Gitee's release API omits attachment digests. Mirror the verified GitHub digest
+  // so a Gitee-only client can validate the mod without contacting GitHub.
   const metadata = {
-    tag_name: tag, name: release.name || tag, body: release.body || release.html_url,
+    tag_name: tag, name: release.name || tag,
+    body: (release.body || release.html_url).trimEnd() + '\n\nSHA-256: ' + asset.digest.slice('sha256:'.length),
     prerelease: release.prerelease
   };
   if (!existingTag) {
@@ -146,6 +164,7 @@ async function main() {
     }
   }
   if (process.env.SYNC_README === 'true') syncReadme();
+  else if (!release.prerelease) syncReleaseBranch(sha);
   console.log(dryRun ? 'Dry run complete. No changes made.' : 'Published: https://gitee.com/' + target + '/releases');
 }
 

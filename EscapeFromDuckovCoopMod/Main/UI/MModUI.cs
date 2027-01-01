@@ -1133,6 +1133,7 @@ public partial class MModUI : MonoBehaviour
 
     private void UpdateModeDisplay()
     {
+        RefreshPanelUpdate();
         if (_components?.CoopModeSelectButton != null)
             _components.CoopModeSelectButton.interactable = CoopModeSelectionUI.CanChoose;
         _room.Refresh();

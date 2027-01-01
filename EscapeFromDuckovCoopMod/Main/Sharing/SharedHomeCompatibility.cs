@@ -20,13 +20,17 @@ internal static class SharedHomeCompatibility
     }
     private static readonly Dictionary<NetPeer, Pending> Waiting = new();
     private static readonly HashSet<NetPeer> Accepted = new();
-    // Older hosts send an empty Kind 8 acknowledgement. Older clients ignore its data.
+    // Kind 8 confirms only the capabilities requested by the current Steam connection.
+    // Keep LD1 for clients without an LD2 request. An empty response means raw only.
     private static readonly byte[] LoadoutFeature = { (byte)'L', (byte)'D', 1 };
+    private static readonly byte[] LargeLoadoutFeature = { (byte)'L', (byte)'D', 2 };
+    private static readonly HashSet<SteamPeer> LargeLoadoutPeers = new();
     private static SteamPeer _packingHost;
     private static bool _clientReady;
     private static float _clientDeadline;
     internal static bool ClientReady => _clientReady;
     internal static bool CanPackLoadout(SteamPeer host) => _clientReady && host != null && host == _packingHost;
+    internal static bool SupportsLargeLoadouts(SteamPeer peer) => LargeLoadoutPeers.Contains(peer);
     internal static bool Allows(NetPeer peer) => !SharedHome.Enabled ||
         (NetService.Instance.IsServer ? peer != null && Accepted.Contains(peer) : _clientReady);
 
@@ -63,6 +67,7 @@ internal static class SharedHomeCompatibility
     {
         Waiting.Clear();
         Accepted.Clear();
+        LargeLoadoutPeers.Clear();
         _packingHost = null;
         _clientReady = false;
         _clientDeadline = 0;
@@ -73,12 +78,14 @@ internal static class SharedHomeCompatibility
     }
     internal static void PeerDisconnected(NetPeer peer)
     {
+        if (peer is SteamPeer steam) LargeLoadoutPeers.Remove(steam);
         if (peer == _packingHost) _packingHost = null;
         Waiting.Remove(peer);
         Accepted.Remove(peer);
     }
     internal static void BeginClient()
     {
+        LargeLoadoutPeers.Clear();
         _packingHost = null;
         _clientReady = false;
         _clientDeadline = Time.unscaledTime + 60f;
@@ -91,7 +98,7 @@ internal static class SharedHomeCompatibility
             NetService.Instance.connectedPeer?.Disconnect();
         }
     }
-    internal static bool Receive(NetPeer peer, byte kind, byte[] data)
+    internal static bool Receive(NetPeer peer, byte kind, byte[] data, long revision)
     {
         if (kind < 7 || kind > 10) return false;
         var server = NetService.Instance.IsServer;
@@ -114,7 +121,17 @@ internal static class SharedHomeCompatibility
             {
                 Waiting.Remove(peer);
                 Accepted.Add(peer);
-                SharedHome.SendPrivate(8, peer is SteamPeer ? LoadoutFeature : Array.Empty<byte>(), peer);
+                var reply = Array.Empty<byte>();
+                if (peer is SteamPeer steam)
+                {
+                    reply = LoadoutFeature;
+                    if (revision == SharedLoadoutPacking.LargeRevision)
+                    {
+                        LargeLoadoutPeers.Add(steam);
+                        reply = LargeLoadoutFeature;
+                    }
+                }
+                SharedHome.SendPrivate(8, reply, peer);
                 SharedHome.PeerValidated(peer);
             }
         }
@@ -122,9 +139,12 @@ internal static class SharedHomeCompatibility
             peer.Disconnect();
         else if (!server && kind == 8 && _clientDeadline > 0 && !_clientReady)
         {
-            if (peer is SteamPeer host && host == NetService.Instance.connectedPeer &&
-                data != null && data.AsSpan().SequenceEqual(LoadoutFeature))
-                _packingHost = host;
+            if (peer is SteamPeer host && host == NetService.Instance.connectedPeer && data != null)
+            {
+                var large = data.AsSpan().SequenceEqual(LargeLoadoutFeature);
+                if (large || data.AsSpan().SequenceEqual(LoadoutFeature)) _packingHost = host;
+                if (large) LargeLoadoutPeers.Add(host);
+            }
             _clientReady = true;
             _clientDeadline = 0;
             Send_ClientStatus.Instance.SendClientStatusUpdate();

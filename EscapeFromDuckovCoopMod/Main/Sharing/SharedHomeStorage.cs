@@ -125,7 +125,8 @@ internal static class SharedHomeStorage
         var position = (int)args["position"];
         var inv = PlayerStorage.Inventory;
         var item = inv?.GetItemAt(position);
-        var accepted = item && item.TypeID == (int)args["type"] && SharedHomeStorageOperations.Key(item) == (string)args["expected"];
+        var accepted = item && !SharedHomeDecomposition.Reserved(item) && item.TypeID == (int)args["type"] &&
+            SharedHomeStorageOperations.Key(item) == (string)args["expected"];
         var count = (int?)args["count"] ?? 0;
         if (count > 0 && (!accepted || !item.Stackable || count >= item.StackCount)) accepted = false;
         var writer = new NetDataWriter();

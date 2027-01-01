@@ -1181,6 +1181,98 @@
       "value": "O tema não altera as cores do chat. Escolha os dados de rede exibidos após a versão no canto superior direito."
     },
     {
+      "key": "ui.settings.nav.updates",
+      "value": "Atualizações"
+    },
+    {
+      "key": "ui.settings.updates.title",
+      "value": "Atualizações do mod co-op"
+    },
+    {
+      "key": "ui.settings.updates.hint",
+      "value": "Por padrão, o mod só verifica se há atualizações. Após o download, desconecte-se, volte ao menu principal e selecione “Instalar e reiniciar”. Estas opções valem apenas para este computador."
+    },
+    {
+      "key": "ui.settings.updates.version",
+      "value": "Versão atual"
+    },
+    {
+      "key": "ui.settings.updates.check",
+      "value": "Verificar agora"
+    },
+    {
+      "key": "ui.settings.updates.status",
+      "value": "Status da atualização"
+    },
+    {
+      "key": "ui.settings.updates.auto",
+      "value": "Verificar atualizações ao iniciar"
+    },
+    {
+      "key": "ui.settings.updates.autoDownload",
+      "value": "Baixar novas versões automaticamente"
+    },
+    {
+      "key": "ui.settings.updates.source",
+      "value": "Fonte de download"
+    },
+    {
+      "key": "update.idle",
+      "value": "Aguardando verificação"
+    },
+    {
+      "key": "update.checking",
+      "value": "Verificando atualizações…"
+    },
+    {
+      "key": "update.current",
+      "value": "O mod está atualizado"
+    },
+    {
+      "key": "update.available",
+      "value": "Nova versão {0} disponível"
+    },
+    {
+      "key": "update.download",
+      "value": "Baixar atualização"
+    },
+    {
+      "key": "update.downloading",
+      "value": "Baixando {0} · {1}%"
+    },
+    {
+      "key": "update.verifying",
+      "value": "Verificando {0}…"
+    },
+    {
+      "key": "update.ready",
+      "value": "{0} pronto para instalar"
+    },
+    {
+      "key": "update.away",
+      "value": "{0} disponível. Desconecte-se e volte ao menu principal para instalar."
+    },
+    {
+      "key": "update.restarting",
+      "value": "Preparando para reiniciar…"
+    },
+    {
+      "key": "update.failed",
+      "value": "Falha na atualização. Tente novamente ou mude a fonte de download."
+    },
+    {
+      "key": "update.invalid",
+      "value": "Falha na verificação. A versão atual foi mantida."
+    },
+    {
+      "key": "update.unsupported",
+      "value": "Só é possível atualizar mods instalados localmente no Windows."
+    },
+    {
+      "key": "update.restart",
+      "value": "Instalar e reiniciar"
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "Rede"
     },

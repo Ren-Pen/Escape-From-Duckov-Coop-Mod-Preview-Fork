@@ -1181,6 +1181,98 @@
       "value": "Themes don’t change chat colors. Choose which network stats appear after the version in the top right."
     },
     {
+      "key": "ui.settings.nav.updates",
+      "value": "Updates"
+    },
+    {
+      "key": "ui.settings.updates.title",
+      "value": "Co-op mod updates"
+    },
+    {
+      "key": "ui.settings.updates.hint",
+      "value": "By default, the mod only checks for updates. After downloading, disconnect and return to the main menu, then select “Install and restart”. These settings apply only to this device."
+    },
+    {
+      "key": "ui.settings.updates.version",
+      "value": "Current version"
+    },
+    {
+      "key": "ui.settings.updates.check",
+      "value": "Check now"
+    },
+    {
+      "key": "ui.settings.updates.status",
+      "value": "Update status"
+    },
+    {
+      "key": "ui.settings.updates.auto",
+      "value": "Check for updates at startup"
+    },
+    {
+      "key": "ui.settings.updates.autoDownload",
+      "value": "Automatically download new versions"
+    },
+    {
+      "key": "ui.settings.updates.source",
+      "value": "Download source"
+    },
+    {
+      "key": "update.idle",
+      "value": "Waiting to check for updates"
+    },
+    {
+      "key": "update.checking",
+      "value": "Checking for updates…"
+    },
+    {
+      "key": "update.current",
+      "value": "You’re up to date"
+    },
+    {
+      "key": "update.available",
+      "value": "New version {0} available"
+    },
+    {
+      "key": "update.download",
+      "value": "Download update"
+    },
+    {
+      "key": "update.downloading",
+      "value": "Downloading {0} · {1}%"
+    },
+    {
+      "key": "update.verifying",
+      "value": "Verifying {0}…"
+    },
+    {
+      "key": "update.ready",
+      "value": "{0} is ready"
+    },
+    {
+      "key": "update.away",
+      "value": "{0} is ready. Disconnect and return to the main menu to install."
+    },
+    {
+      "key": "update.restarting",
+      "value": "Preparing to restart…"
+    },
+    {
+      "key": "update.failed",
+      "value": "Update failed. Try again or change the download source."
+    },
+    {
+      "key": "update.invalid",
+      "value": "Verification failed. The current version was kept."
+    },
+    {
+      "key": "update.unsupported",
+      "value": "Updates require a locally installed mod on Windows."
+    },
+    {
+      "key": "update.restart",
+      "value": "Install and restart"
+    },
+    {
       "key": "ui.settings.nav.network",
       "value": "Network"
     },

@@ -16,15 +16,24 @@ internal static class SharedHomeStorageStoreAllPatch
 }
 
 [HarmonyPatch]
-internal static class SharedHomeStorageStoreAllInputPatch
+internal static class SharedHomeTransactionInputPatch
 {
     private static IEnumerable<MethodBase> TargetMethods() => new[]
     {
         AccessTools.Method(typeof(InventoryEntry), nameof(InventoryEntry.OnDrop)),
-        AccessTools.Method(typeof(InventoryEntry), nameof(InventoryEntry.OnPointerClick))
+        AccessTools.Method(typeof(InventoryEntry), nameof(InventoryEntry.OnPointerClick)),
+        AccessTools.Method(typeof(InventoryEntry), "OnItemDisplayPointerClicked"),
+        AccessTools.Method(typeof(InventoryEntry), "OnDropItemButton"),
+        AccessTools.Method(typeof(InventoryEntry), "OnUseItemButton"),
+        AccessTools.Method(typeof(InventoryEntry), "OnFastPick"),
+        AccessTools.Method(typeof(InventoryEntry), "OnDisplayDoubleClicked"),
+        AccessTools.Method(typeof(InventoryEntry), nameof(InventoryEntry.IsEditable))
     };
 
-    private static bool Prefix() => !SharedHome.Guest || SharedHome.Applying || !SharedHomeStorageStoreAll.Pending;
+    // Only block user gestures. Blocking Item.Detach or native inventory
+    // callbacks here would also block the receipt itself.
+    private static bool Prefix() => !SharedHome.Guest || SharedHome.Applying ||
+        (!SharedHomeInventoryTransaction.Busy && !SharedHomeStorageStoreAll.Pending);
 }
 
 [HarmonyPatch]

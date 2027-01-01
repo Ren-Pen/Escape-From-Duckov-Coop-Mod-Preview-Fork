@@ -17,7 +17,7 @@ internal static class SharedHomeProgress
     internal static void Init()
     {
         EXPManager.onExpChanged += _ => SharedHome.MarkDirty();
-        EconomyManager.OnMoneyChanged += (_, _) => SharedHome.MarkDirty();
+        EconomyManager.OnMoneyChanged += (_, _) => InventoryChanged();
         EconomyManager.OnItemUnlockStateChanged += _ => SharedHome.MarkDirty();
         Perk.OnPerkUnlockConfirmed += _ => SharedHome.MarkDirty();
         CraftingManager.OnFormulaUnlocked += _ => SharedHome.MarkDirty();
@@ -27,12 +27,17 @@ internal static class SharedHomeProgress
             if (SharedHome.Active) TeleporterDepartureView.RefreshDestinations();
         };
         BlackMarket.onRefreshChanceChanged += _ => SharedHome.MarkDirty();
-        PlayerStorage.OnPlayerStorageChange += (_, _, _) => SharedHome.MarkDirty();
+        PlayerStorage.OnPlayerStorageChange += (_, _, _) => InventoryChanged();
         PlayerStorage.OnTakeBufferItem += SharedHome.MarkDirty;
         PlayerStorage.OnItemAddedToBuffer += _ => SharedHome.MarkDirty();
-        CraftingManager.OnItemCrafted += (_, _) => SharedHome.MarkDirty();
+        CraftingManager.OnItemCrafted += (_, _) => InventoryChanged();
         LevelManager.OnLevelInitialized += SharedHome.MarkDirty;
         Health.OnDead += OnDead;
+    }
+    private static void InventoryChanged()
+    {
+        SharedHome.MarkDirty();
+        SharedHomeViews.Invalidate();
     }
     private static void OnDead(Health victim, DamageInfo damage)
     {
